@@ -1,0 +1,17 @@
+schema = 1
+
+[module]
+id = "overdrive"
+version = "0.1.0"
+version_code = 1
+kind = "portable"
+language = "c"
+lifecycle = "resident-after-activation"
+canopus_abi = "2"
+
+[build]
+sources = ["src/overdrive.c", "src/overdrive_dsp.c"]
+include_dirs = ["include"]
+
+[capabilities]
+required = []
