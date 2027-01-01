@@ -1,0 +1,205 @@
+#include "wuxi_3d.h"
+#include "overdrive_dsp.h"
+#include "overdrive_fx.h"
+
+/* Pure 32-bit safe unsigned division for fog/depth quantization (zero libgcc) */
+static uint32_t clamp_u8_from_i32(int32_t v)
+{
+    if (v <= 0) return 0u;
+    if (v >= 255) return 255u;
+    return (uint32_t)v;
+}
+
+static uint16_t quantize_z16(int32_t z_q16)
+{
+    /* Map z in [0 .. 64.0] (Q16.16) -> [0 .. 65535] */
+    int32_t z = z_q16 >> 6; /* 1024 per unit */
+    if (z <= 0) return 0u;
+    if (z >= 65535) return 65535u;
+    return (uint16_t)z;
+}
+
+static int32_t edge_fn(const struct wuxi_screen_vert *a,
+                       const struct wuxi_screen_vert *b,
+                       int32_t px, int32_t py)
+{
+    return (px - a->sx) * (b->sy - a->sy) - (py - a->sy) * (b->sx - a->sx);
+}
+
+void wuxi_3d_clear(struct wuxi_render_target *rt, uint16_t bg_color)
+{
+    int32_t n, i;
+    if (!rt || !rt->fb || !rt->zbuf || rt->w <= 0 || rt->h <= 0) return;
+    n = rt->w * rt->h;
+    for (i = 0; i < n; i++) {
+        rt->fb[i] = bg_color;
+        rt->zbuf[i] = 0xFFFFu;
+    }
+}
+
+void wuxi_vec3_face_normal(const struct wuxi_vec3 *a,
+                           const struct wuxi_vec3 *b,
+                           const struct wuxi_vec3 *c,
+                           struct wuxi_vec3 *out)
+{
+    int32_t ux = b->x - a->x, uy = b->y - a->y, uz = b->z - a->z;
+    int32_t vx = c->x - a->x, vy = c->y - a->y, vz = c->z - a->z;
+    out->x = (int32_t)((((int64_t)uy * vz) - ((int64_t)uz * vy)) >> 16);
+    out->y = (int32_t)((((int64_t)uz * vx) - ((int64_t)ux * vz)) >> 16);
+    out->z = (int32_t)((((int64_t)ux * vy) - ((int64_t)uy * vx)) >> 16);
+}
+
+uint16_t wuxi_shade_rgb565(uint16_t base, uint8_t light_0_255,
+                           uint16_t fog_color, uint8_t fog_0_255)
+{
+    uint32_t r = ((uint32_t)(base >> 11) & 0x1Fu);
+    uint32_t g = ((uint32_t)(base >> 5)  & 0x3Fu);
+    uint32_t b = ((uint32_t)base & 0x1Fu);
+    uint32_t l = (uint32_t)light_0_255;
+
+    r = (r * l) >> 8;
+    g = (g * l) >> 8;
+    b = (b * l) >> 8;
+    uint16_t lit = (uint16_t)((r << 11) | (g << 5) | b);
+    return od_rgb565_blend(lit, fog_color, fog_0_255);
+}
+
+uint32_t wuxi_draw_tri_zbuf(struct wuxi_render_target *rt,
+                            const struct wuxi_screen_vert *v0,
+                            const struct wuxi_screen_vert *v1,
+                            const struct wuxi_screen_vert *v2,
+                            uint16_t shaded_color,
+                            int cull_backface)
+{
+    int32_t area;
+    int32_t min_x, max_x, min_y, max_y, x, y;
+    uint32_t written = 0u;
+
+    if (!rt || !rt->fb || !rt->zbuf || !v0 || !v1 || !v2) return 0u;
+
+    area = edge_fn(v0, v1, v2->sx, v2->sy);
+    if (cull_backface && area <= 0) return 0u;
+    if (area == 0) return 0u;
+
+    min_x = v0->sx; if (v1->sx < min_x) min_x = v1->sx; if (v2->sx < min_x) min_x = v2->sx;
+    max_x = v0->sx; if (v1->sx > max_x) max_x = v1->sx; if (v2->sx > max_x) max_x = v2->sx;
+    min_y = v0->sy; if (v1->sy < min_y) min_y = v1->sy; if (v2->sy < min_y) min_y = v2->sy;
+    max_y = v0->sy; if (v1->sy > max_y) max_y = v1->sy; if (v2->sy > max_y) max_y = v2->sy;
+
+    if (min_x < 0) min_x = 0;
+    if (min_y < 0) min_y = 0;
+    if (max_x >= rt->w) max_x = rt->w - 1;
+    if (max_y >= rt->h) max_y = rt->h - 1;
+    if (min_x > max_x || min_y > max_y) return 0u;
+
+    /* Per-pixel barycentric Z interpolation (pure 32-bit int math, zero Z-poke) */
+    for (y = min_y; y <= max_y; y++) {
+        int32_t row = y * rt->w;
+        for (x = min_x; x <= max_x; x++) {
+            int32_t w0 = edge_fn(v1, v2, x, y);
+            int32_t w1 = edge_fn(v2, v0, x, y);
+            int32_t w2 = edge_fn(v0, v1, x, y);
+            int inside = (area > 0)
+                ? (w0 >= 0 && w1 >= 0 && w2 >= 0)
+                : (w0 <= 0 && w1 <= 0 && w2 <= 0);
+            if (inside) {
+                int32_t idx = row + x;
+                int32_t pz = (area > 0)
+                    ? ((w0 * (int32_t)v0->z16 + w1 * (int32_t)v1->z16 + w2 * (int32_t)v2->z16) / area)
+                    : ((-w0 * (int32_t)v0->z16 - w1 * (int32_t)v1->z16 - w2 * (int32_t)v2->z16) / (-area));
+                if (pz < 0) pz = 0;
+                if (pz > 65535) pz = 65535;
+                if ((uint16_t)pz <= rt->zbuf[idx]) {
+                    rt->zbuf[idx] = (uint16_t)pz;
+                    rt->fb[idx] = shaded_color;
+                    written++;
+                }
+            }
+        }
+    }
+    return written;
+}
+
+static void xform_vert(const struct wuxi_vec3 *in,
+                       const struct wuxi_vec3 *pos,
+                       int32_t s, int32_t c,
+                       struct wuxi_vec3 *out)
+{
+    int32_t rx = (int32_t)((((int64_t)in->x * c) + ((int64_t)in->z * s)) >> 16);
+    int32_t rz = (int32_t)((((int64_t)-in->x * s) + ((int64_t)in->z * c)) >> 16);
+    out->x = rx + pos->x;
+    out->y = in->y + pos->y;
+    out->z = rz + pos->z;
+}
+
+uint32_t wuxi_draw_mesh_565(struct wuxi_render_target *rt,
+                            const struct wuxi_mesh *mesh,
+                            const struct wuxi_vec3 *pos,
+                            int32_t rot_y_deg,
+                            int cull_backface)
+{
+    int32_t s, c;
+    uint32_t i, total = 0u;
+    int32_t fog_span;
+
+    if (!rt || !mesh || !mesh->verts || !mesh->indices || !pos) return 0u;
+    s = od_sin_q16(rot_y_deg);
+    c = od_cos_q16(rot_y_deg);
+    fog_span = rt->fog_end_z - rt->fog_start_z;
+
+    for (i = 0u; i < mesh->tri_count; i++) {
+        uint16_t i0 = mesh->indices[i * 3u + 0u];
+        uint16_t i1 = mesh->indices[i * 3u + 1u];
+        uint16_t i2 = mesh->indices[i * 3u + 2u];
+        if (i0 >= mesh->vert_count || i1 >= mesh->vert_count || i2 >= mesh->vert_count) {
+            continue;
+        }
+        struct wuxi_vec3 a, b, d, nrm;
+        struct wuxi_screen_vert sa, sb, sd;
+        int32_t pa[3], pb[3], pd[3];
+
+        xform_vert(&mesh->verts[i0], pos, s, c, &a);
+        xform_vert(&mesh->verts[i1], pos, s, c, &b);
+        xform_vert(&mesh->verts[i2], pos, s, c, &d);
+
+        pa[0] = a.x; pa[1] = a.y; pa[2] = a.z;
+        pb[0] = b.x; pb[1] = b.y; pb[2] = b.z;
+        pd[0] = d.x; pd[1] = d.y; pd[2] = d.z;
+
+        if (!od_project_3d_q16(pa, rt->focal_px, rt->cx, rt->cy, &sa.sx, &sa.sy)) continue;
+        if (!od_project_3d_q16(pb, rt->focal_px, rt->cx, rt->cy, &sb.sx, &sb.sy)) continue;
+        if (!od_project_3d_q16(pd, rt->focal_px, rt->cx, rt->cy, &sd.sx, &sd.sy)) continue;
+
+        sa.z16 = quantize_z16(a.z);
+        sb.z16 = quantize_z16(b.z);
+        sd.z16 = quantize_z16(d.z);
+
+        /* Lambertian flat shading from face normal dot light_dir */
+        wuxi_vec3_face_normal(&a, &b, &d, &nrm);
+        int32_t nv[3] = { nrm.x, nrm.y, nrm.z };
+        int32_t nmag = (int32_t)od_vec3_mag_q16(nv);
+        int32_t light = 180;
+        if (nmag > 64) {
+            int64_t dot = (int64_t)nrm.x * rt->light_dir.x +
+                          (int64_t)nrm.y * rt->light_dir.y +
+                          (int64_t)nrm.z * rt->light_dir.z;
+            int32_t d16 = (int32_t)(dot >> 16);
+            int32_t ndl = (d16 * 200) / nmag;
+            if (ndl < 0) ndl = 0;
+            light = 72 + ndl; /* ambient 72 + diffuse up to 200 */
+        }
+
+        /* Distance fog factor */
+        int32_t avg_z = (a.z + b.z + d.z) / 3;
+        uint32_t fog = 0u;
+        if (fog_span > 0 && avg_z > rt->fog_start_z) {
+            fog = clamp_u8_from_i32(((avg_z - rt->fog_start_z) >> 8) * 255 / (fog_span >> 8));
+        }
+
+        uint16_t base = mesh->tri_cols ? mesh->tri_cols[i] : mesh->base_color;
+        uint16_t col = wuxi_shade_rgb565(base, (uint8_t)clamp_u8_from_i32(light),
+                                         rt->fog_color, (uint8_t)fog);
+        total += wuxi_draw_tri_zbuf(rt, &sa, &sb, &sd, col, cull_backface);
+    }
+    return total;
+}
