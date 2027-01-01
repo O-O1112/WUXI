@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>WUXI RAIL 3D — Low-Poly Express</title>
+<title>WUXI 铁路快线 3D</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   html, body {
@@ -33,149 +33,84 @@
     overflow: hidden;
     background: #5ca4d6;
     position: relative;
-    cursor: pointer;
   }
   canvas { display: block; width: 336px; height: 480px; }
   .top-hud {
     position: absolute;
-    top: 16px;
-    left: 16px;
-    right: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    top: 16px; left: 16px; right: 16px;
+    display: flex; align-items: center; justify-content: space-between;
     pointer-events: none;
   }
   .pill-btn {
     pointer-events: auto;
-    height: 32px;
-    min-width: 34px;
-    padding: 0 10px;
+    height: 32px; min-width: 38px; padding: 0 10px;
     border-radius: 10px;
-    background: rgba(24, 32, 42, 0.78);
+    background: rgba(20, 28, 38, 0.80);
     border: 1px solid rgba(255,255,255,0.18);
-    color: #e9f2f7;
-    font-size: 13px;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    backdrop-filter: blur(4px);
+    color: #eef5fa; font-size: 13px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; backdrop-filter: blur(4px);
   }
   .status-pill {
-    height: 34px;
-    padding: 0 16px;
-    border-radius: 12px;
-    background: rgba(24, 32, 42, 0.78);
+    height: 34px; padding: 0 14px; border-radius: 12px;
+    background: rgba(20, 28, 38, 0.82);
     border: 1px solid rgba(255,255,255,0.16);
-    color: #f6c453;
-    font-size: 15px;
-    font-weight: 800;
-    display: flex;
-    align-items: center;
-    backdrop-filter: blur(4px);
+    color: #f6c453; font-size: 14px; font-weight: 800;
+    display: flex; align-items: center; backdrop-filter: blur(4px);
   }
   .bot-hud {
     position: absolute;
-    bottom: 14px;
-    left: 14px;
-    right: 14px;
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
+    bottom: 14px; left: 14px; right: 14px;
+    display: flex; align-items: flex-end; justify-content: space-between;
     pointer-events: none;
   }
   .gauge {
-    width: 82px;
-    padding: 8px 10px;
-    border-radius: 14px;
-    background: rgba(22, 30, 39, 0.80);
-    border: 1px solid rgba(255,255,255,0.15);
-    font-size: 12px;
-    color: #a9c0d4;
-    line-height: 1.4;
+    width: 90px; padding: 8px 10px; border-radius: 14px;
+    background: rgba(18, 26, 36, 0.84);
+    border: 1px solid rgba(255,255,255,0.16);
+    font-size: 12px; color: #a9c0d4; line-height: 1.45;
   }
   .gauge b { color: #fff; font-size: 15px; float: right; }
-  .bars {
-    display: flex;
-    gap: 4px;
-    margin-top: 6px;
+  .limit-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    margin-right: 4px; vertical-align: middle;
   }
-  .bars i {
-    flex: 1;
-    height: 5px;
-    border-radius: 3px;
-    background: rgba(255,255,255,0.18);
+  .dial {
+    width: 90px; height: 90px; border-radius: 50%;
+    background: rgba(16, 23, 32, 0.88);
+    border: 2px solid rgba(255,255,255,0.22);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
   }
-  .bars i.on { background: #72e6a4; }
+  .dial-num { font-size: 26px; font-weight: 900; line-height: 1; color: #fff; }
+  .dial-sub { font-size: 11px; color: #9fc2e0; margin-top: 3px; }
   .throttle {
     pointer-events: auto;
-    width: 58px;
-    padding: 6px;
-    border-radius: 14px;
-    background: rgba(22, 30, 39, 0.80);
-    border: 1px solid rgba(255,255,255,0.15);
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+    width: 62px; padding: 6px; border-radius: 14px;
+    background: rgba(18, 26, 36, 0.84);
+    border: 1px solid rgba(255,255,255,0.16);
+    display: flex; flex-direction: column; gap: 4px;
   }
   .gear {
-    height: 26px;
-    border-radius: 8px;
-    font-size: 13px;
-    font-weight: 800;
-    color: #9bb0c1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    height: 27px; border-radius: 8px; font-size: 13px; font-weight: 800;
+    color: #9bb0c1; display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
   }
-  .gear.active {
-    background: #ef6a3b;
-    color: #fff;
-  }
-  .radar-wrap {
-    width: 92px;
-    height: 92px;
-    border-radius: 50%;
-    background: rgba(18, 25, 34, 0.86);
-    border: 2px solid rgba(255,255,255,0.22);
-    position: relative;
-    overflow: hidden;
-  }
-  .radar-dist {
-    position: absolute;
-    bottom: 8px;
-    left: 0;
-    right: 0;
-    text-align: center;
-    font-size: 12px;
-    font-weight: 700;
-    color: #e6f2ff;
-  }
+  .gear.active { background: #ef6a3b; color: #fff; }
+  .gear.brake.active { background: #d9433d; color: #fff; }
   .overlay {
-    position: absolute;
-    inset: 0;
-    background: rgba(14, 24, 38, 0.56);
+    position: absolute; inset: 0;
+    background: rgba(12, 22, 36, 0.56);
     backdrop-filter: blur(5px);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    text-align: center;
-    z-index: 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; text-align: center; z-index: 10; cursor: pointer;
   }
   .overlay.hide { display: none; }
-  .title { font-size: 30px; font-weight: 900; text-shadow: 0 3px 12px rgba(0,0,0,0.5); }
-  .sub { font-size: 15px; color: #e2eef7; text-shadow: 0 1px 6px rgba(0,0,0,0.5); }
+  .title { font-size: 28px; font-weight: 900; text-shadow: 0 3px 12px rgba(0,0,0,0.5); }
+  .sub { font-size: 14px; color: #e2eef7; line-height: 1.5; padding: 0 24px; }
   .cta {
-    margin-top: 8px;
-    padding: 12px 34px;
-    border-radius: 999px;
-    background: #ef6a3b;
-    color: #fff;
-    font-size: 18px;
-    font-weight: 800;
+    margin-top: 8px; padding: 12px 34px; border-radius: 999px;
+    background: #ef6a3b; color: #fff; font-size: 18px; font-weight: 800;
     box-shadow: 0 8px 20px rgba(239, 106, 59, 0.45);
   }
   .hint { font-size: 12px; color: #8c98a6; }
@@ -187,44 +122,38 @@
       <canvas id="game" width="336" height="480"></canvas>
 
       <div class="top-hud">
-        <div class="pill-btn" id="btnPause">II</div>
-        <div class="status-pill" id="statusPill">穿越山谷</div>
-        <div class="pill-btn" id="btnMode">日夜</div>
+        <div class="pill-btn" id="btnNight">日夜</div>
+        <div class="status-pill" id="statusPill">准备发车</div>
+        <div class="pill-btn" id="btnHorn">鸣笛</div>
       </div>
 
       <div class="bot-hud">
         <div class="gauge">
-          <div>高 <b id="gAlt">0</b></div>
-          <div>速 <b id="gSpd">82</b></div>
-          <div class="bars"><i class="on" id="b1"></i><i class="on" id="b2"></i><i class="on" id="b3"></i></div>
+          <div><span class="limit-dot" id="sigDot" style="background:#56e391"></span>限 <b id="gLim">80</b></div>
+          <div>站 <b id="gNext">350m</b></div>
+          <div>分 <b id="gScore">0</b></div>
         </div>
-        <div class="radar-wrap">
-          <canvas id="radar" width="92" height="92"></canvas>
-          <div class="radar-dist" id="rDist">0米</div>
+        <div class="dial">
+          <div class="dial-num" id="dSpd">0</div>
+          <div class="dial-sub" id="dUnit">KM/H</div>
         </div>
         <div class="throttle" id="throttle">
-          <div class="gear" data-g="2">快</div>
-          <div class="gear active" data-g="1">稳</div>
-          <div class="gear" data-g="0">慢</div>
+          <div class="gear" data-g="2">加速</div>
+          <div class="gear active" data-g="1">巡航</div>
+          <div class="gear brake" data-g="0">刹车</div>
         </div>
       </div>
 
       <div class="overlay" id="overlay">
         <div class="title" id="oTitle">WUXI 铁路快线</div>
-        <div class="sub" id="oSub">点左 / 点右 或 ← → 切换轨道</div>
-        <div class="cta" id="oCta">开始发车</div>
+        <div class="sub" id="oSub">沿着弯道铁轨驾驶列车<br>留意信号灯与限速，精准停靠站台！</div>
+        <div class="cta" id="oCta">鸣笛发车</div>
       </div>
     </div>
   </div>
-  <div class="hint">← / → 换道 · 右下切 快/稳/慢 · 右上切 日/夜 · 引擎：WUXI project3d + 实心低多边形渲染</div>
+  <div class="hint">↑ / W 加速 · 空格 / 巡航 · ↓ / S 刹车 · H 鸣笛 · 引擎：WUXI project3d</div>
 
 <script>
-// Exact WUXI SDK math helpers
-function easeOutCubic(t01) {
-  const t = Math.max(0, Math.min(1, Number(t01) || 0));
-  const inv = 1 - t;
-  return 1 - inv * inv * inv;
-}
 function project3d(p, focalPx, cx, cy) {
   if (!p || p[2] < 0.35) return null;
   return [cx + (p[0] * focalPx) / p[2], cy - (p[1] * focalPx) / p[2]];
@@ -232,490 +161,426 @@ function project3d(p, focalPx, cx, cy) {
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const rCanvas = document.getElementById('radar');
-const rCtx = rCanvas.getContext('2d');
+const W = 336, H = 480, CX = 168, CY = 186, FOCAL = 240;
+const Z_NEAR = 0.85, Z_FAR = 56, SEGS = 34;
 
-const W = 336, H = 480, CX = 168, CY = 186, FOCAL = 238;
-const LANE_X = [-1.75, 0, 1.75];
-const Z_NEAR = 0.85, Z_FAR = 38;
-const GEAR_SPEED = [8.5, 13.0, 18.2];
+const STATIONS = [
+  { name: '松溪站', m: 350 },
+  { name: '云谷站', m: 780 },
+  { name: '星湾终点', m: 1200 },
+];
+const SIGNALS = [
+  { m: 210, color: 'yellow', limit: 45 },
+  { m: 520, color: 'green', limit: 80 },
+  { m: 660, color: 'yellow', limit: 45 },
+  { m: 960, color: 'green', limit: 80 },
+  { m: 1090, color: 'yellow', limit: 40 },
+];
 
-let state = 'title'; // title | play | pause | over
+let state = 'title'; // title | play | stopped | done
 let nightMode = false;
-let gear = 1;
-let lane = 1, fromX = 0, animT = 1, tilt = 0;
-let dist = 0, score = 0, hp = 3, best = Number(localStorage.getItem('wuxi_rail3d_best') || 0);
-let scroll = 0, spawnT = 0, propT = 0, timeAcc = 0, last = performance.now();
-let objs = [], props = [], puffs = [];
+let throttle = 1; // 2=accel, 1=coast, 0=brake
+let posM = 0;     // distance along track in meters
+let speed = 0;    // km/h
+let score = 0;
+let stIdx = 0;
+let curLimit = 80;
+let sigColor = 'green';
+let stopTimer = 0;
+let timeAcc = 0;
+let hornFlash = 0;
+let puffs = [];
+let last = performance.now();
 
 const elOverlay = document.getElementById('overlay');
 const elOTitle = document.getElementById('oTitle');
 const elOSub = document.getElementById('oSub');
 const elOCta = document.getElementById('oCta');
 const elStatus = document.getElementById('statusPill');
-const elSpd = document.getElementById('gSpd');
-const elAlt = document.getElementById('gAlt');
-const elDist = document.getElementById('rDist');
+const elSpd = document.getElementById('dSpd');
+const elLim = document.getElementById('gLim');
+const elNext = document.getElementById('gNext');
+const elScore = document.getElementById('gScore');
+const elSigDot = document.getElementById('sigDot');
 
-function curTrainX() {
-  return fromX + (LANE_X[lane] - fromX) * easeOutCubic(animT);
-}
-function shiftLane(dir) {
-  if (state !== 'play') return;
-  const next = Math.max(0, Math.min(2, lane + dir));
-  if (next === lane) return;
-  fromX = curTrainX();
-  lane = next;
-  animT = 0;
-  tilt = dir * 0.22;
-}
-function setGear(g) {
-  gear = g;
+function setThrottle(g) {
+  throttle = g;
   document.querySelectorAll('.gear').forEach((el) => {
     el.classList.toggle('active', Number(el.dataset.g) === g);
   });
 }
-function updateHpBars() {
-  for (let i = 1; i <= 3; i++) {
-    document.getElementById('b' + i).classList.toggle('on', i <= hp);
-  }
-}
-function startGame() {
-  state = 'play';
-  lane = 1; fromX = 0; animT = 1; tilt = 0;
-  dist = 0; score = 0; hp = 3; spawnT = 0.5;
-  objs = []; puffs = [];
-  updateHpBars();
-  elOverlay.classList.add('hide');
+
+function playHorn() {
+  hornFlash = 0.6;
+  puffs.push({ z: 2.8, y: 0.9, r: 0.28, life: 1.0, horn: true });
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const now = ac.currentTime;
+    for (const freq of [370, 440]) {
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+      osc.connect(gain); gain.connect(ac.destination);
+      osc.start(now); osc.stop(now + 0.55);
+    }
+  } catch (_) {}
 }
 
-document.getElementById('btnPause').addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  if (state === 'play') {
-    state = 'pause';
-    elOTitle.textContent = '已暂停';
-    elOSub.textContent = `里程 ${Math.floor(dist)} 米 · 得分 ${score}`;
-    elOCta.textContent = '继续行驶';
-    elOverlay.classList.remove('hide');
-  } else if (state === 'pause') {
-    state = 'play';
-    elOverlay.classList.add('hide');
-  }
-});
-document.getElementById('btnMode').addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  nightMode = !nightMode;
-});
+function startGame() {
+  state = 'play';
+  posM = 0; speed = 22; score = 0; stIdx = 0;
+  curLimit = 80; sigColor = 'green'; throttle = 2;
+  setThrottle(2);
+  puffs = [];
+  elOverlay.classList.add('hide');
+  playHorn();
+}
+
+document.getElementById('btnNight').addEventListener('pointerdown', (e) => { e.stopPropagation(); nightMode = !nightMode; });
+document.getElementById('btnHorn').addEventListener('pointerdown', (e) => { e.stopPropagation(); playHorn(); });
 document.getElementById('throttle').addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   const g = e.target.dataset && e.target.dataset.g;
-  if (g !== undefined) setGear(Number(g));
+  if (g !== undefined) setThrottle(Number(g));
 });
-document.getElementById('screen').addEventListener('pointerdown', (e) => {
-  if (state === 'pause') { state = 'play'; elOverlay.classList.add('hide'); return; }
-  if (state !== 'play') { startGame(); return; }
-  const r = e.currentTarget.getBoundingClientRect();
-  shiftLane(e.clientX - r.left < r.width / 2 ? -1 : 1);
-});
+elOverlay.addEventListener('pointerdown', () => startGame());
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'ArrowLeft' || e.code === 'KeyA') shiftLane(-1);
-  else if (e.code === 'ArrowRight' || e.code === 'KeyD') shiftLane(1);
-  else if (e.code === 'ArrowUp' || e.code === 'KeyW') setGear(Math.min(2, gear + 1));
-  else if (e.code === 'ArrowDown' || e.code === 'KeyS') setGear(Math.max(0, gear - 1));
-  else if (e.code === 'Space' || e.code === 'Enter') {
+  if (e.code === 'ArrowUp' || e.code === 'KeyW') setThrottle(2);
+  else if (e.code === 'ArrowDown' || e.code === 'KeyS') setThrottle(0);
+  else if (e.code === 'Space') {
     if (state !== 'play') startGame();
-  }
+    else setThrottle(1);
+  } else if (e.code === 'KeyH') playHorn();
 });
 
-/* Seed roadside trees / towers for a rich world immediately */
-function seedProps() {
-  props = [];
-  for (let z = 4; z < Z_FAR; z += 4.2) {
-    props.push({ side: -1, x: -4.2 - Math.random() * 5.2, z, kind: Math.random() < 0.22 ? 'tower' : 'tree', s: 0.8 + Math.random() * 0.65 });
-    props.push({ side: 1, x: 4.2 + Math.random() * 5.2, z: z + 1.8, kind: Math.random() < 0.18 ? 'lamp' : 'tree', s: 0.8 + Math.random() * 0.65 });
-  }
+/* Smooth continuous winding track geometry (curvature + gentle hills) */
+function trackX(m) {
+  return Math.sin(m * 0.011) * 7.5 + Math.sin(m * 0.023 + 0.8) * 3.2;
 }
-seedProps();
+function trackY(m) {
+  return Math.sin(m * 0.009) * 1.6;
+}
+function relCurve(dz) {
+  const base = trackX(posM);
+  const ahead = trackX(posM + dz);
+  const slope = (trackX(posM + 2) - trackX(posM)) / 2;
+  return (ahead - base) - slope * dz;
+}
+function relElev(dz) {
+  return trackY(posM + dz) - trackY(posM);
+}
 
-function poly(pts, fill, stroke) {
+function poly(pts, fill) {
   if (pts.some((p) => !p)) return;
   ctx.beginPath();
   ctx.moveTo(pts[0][0], pts[0][1]);
   for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
   ctx.closePath();
-  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+  ctx.fillStyle = fill;
+  ctx.fill();
 }
 
-function drawSolidBox(cx, cy, cz, hw, hh, hd, cols) {
-  const v = [
-    project3d([cx - hw, cy - hh, cz - hd], FOCAL, CX, CY), // 0 flb
-    project3d([cx + hw, cy - hh, cz - hd], FOCAL, CX, CY), // 1 frb
-    project3d([cx + hw, cy + hh, cz - hd], FOCAL, CX, CY), // 2 frt
-    project3d([cx - hw, cy + hh, cz - hd], FOCAL, CX, CY), // 3 flt
-    project3d([cx - hw, cy - hh, cz + hd], FOCAL, CX, CY), // 4 blb
-    project3d([cx + hw, cy - hh, cz + hd], FOCAL, CX, CY), // 5 brb
-    project3d([cx + hw, cy + hh, cz + hd], FOCAL, CX, CY), // 6 brt
-    project3d([cx - hw, cy + hh, cz + hd], FOCAL, CX, CY), // 7 blt
-  ];
-  if (v.some((p) => !p)) return;
-  if (cx > 0.15) poly([v[0], v[4], v[7], v[3]], cols.left);
-  if (cx < -0.15) poly([v[1], v[5], v[6], v[2]], cols.right);
-  poly([v[3], v[2], v[6], v[7]], cols.top);
-  poly([v[0], v[1], v[2], v[3]], cols.front);
-}
-
-function drawTree(x, z, s) {
-  const b0 = project3d([x - 0.16 * s, -1.0, z], FOCAL, CX, CY);
-  const b1 = project3d([x + 0.16 * s, -1.0, z], FOCAL, CX, CY);
-  const b2 = project3d([x + 0.16 * s, -0.1 * s - 0.4, z], FOCAL, CX, CY);
-  const b3 = project3d([x - 0.16 * s, -0.1 * s - 0.4, z], FOCAL, CX, CY);
-  poly([b0, b1, b2, b3], nightMode ? '#332924' : '#6c4f3d');
-
-  const cL = nightMode ? '#1e4234' : '#2e6f46';
-  const cR = nightMode ? '#295742' : '#4a995d';
-  const t0 = project3d([x - 0.9 * s, -0.35, z], FOCAL, CX, CY);
-  const t1 = project3d([x, -0.35, z], FOCAL, CX, CY);
-  const t2 = project3d([x + 0.9 * s, -0.35, z], FOCAL, CX, CY);
-  const tip = project3d([x, 1.85 * s, z], FOCAL, CX, CY);
-  poly([t0, t1, tip], cL);
-  poly([t1, t2, tip], cR);
-}
-
-function drawTower(x, z) {
-  const a = project3d([x - 0.35, -1, z], FOCAL, CX, CY);
-  const b = project3d([x + 0.35, -1, z], FOCAL, CX, CY);
-  const c = project3d([x + 0.25, 1.4, z], FOCAL, CX, CY);
-  const d = project3d([x - 0.25, 1.4, z], FOCAL, CX, CY);
-  if (!a || !b || !c || !d) return;
-  ctx.strokeStyle = nightMode ? '#3e4c5c' : '#586778';
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(d[0], d[1]); ctx.moveTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.stroke();
-  drawSolidBox(x, 1.9, z, 0.72, 0.55, 0.55, {
-    front: nightMode ? '#2c587a' : '#2f72a4',
-    top: nightMode ? '#7f3530' : '#cc4b3d',
-    left: '#235173', right: '#3d8bc2'
-  });
-}
-
-function drawLamp(x, z) {
-  const b = project3d([x, -1, z], FOCAL, CX, CY);
-  const t = project3d([x, 1.65, z], FOCAL, CX, CY);
-  if (!b || !t) return;
-  ctx.strokeStyle = nightMode ? '#4a5562' : '#5b6672';
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(t[0], t[1]); ctx.stroke();
-  const r = Math.max(2, Math.min(10, 26 / z));
+function drawWorld() {
+  /* Sky */
+  const sky = ctx.createLinearGradient(0, 0, 0, CY + 24);
   if (nightMode) {
-    const g = ctx.createRadialGradient(t[0], t[1], 1, t[0], t[1], r * 3.2);
-    g.addColorStop(0, 'rgba(255, 224, 130, 0.95)');
-    g.addColorStop(1, 'rgba(255, 200, 90, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(t[0], t[1], r * 3.2, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.fillStyle = nightMode ? '#ffe79a' : '#e8eef2';
-  ctx.beginPath(); ctx.arc(t[0], t[1], r * 0.75, 0, Math.PI * 2); ctx.fill();
-}
-
-function drawSkyAndTerrain() {
-  const sky = ctx.createLinearGradient(0, 0, 0, CY + 12);
-  if (nightMode) {
-    sky.addColorStop(0, '#162038');
-    sky.addColorStop(0.65, '#2b395c');
-    sky.addColorStop(1, '#444664');
+    sky.addColorStop(0, '#121a30');
+    sky.addColorStop(0.65, '#253252');
+    sky.addColorStop(1, '#3d4160');
   } else {
-    sky.addColorStop(0, '#4a98d4');
-    sky.addColorStop(0.6, '#8ac6e8');
-    sky.addColorStop(1, '#cdeaf4');
+    sky.addColorStop(0, '#4594d4');
+    sky.addColorStop(0.6, '#8ac6ea');
+    sky.addColorStop(1, '#d2edf6');
   }
   ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, CY + 18);
+  ctx.fillRect(0, 0, W, CY + 28);
 
-  /* Soft clouds */
-  ctx.fillStyle = nightMode ? 'rgba(130,145,175,0.22)' : 'rgba(255,255,255,0.62)';
+  /* Clouds shifting slightly with track curve */
+  const curveShift = (trackX(posM + 10) - trackX(posM)) * 14;
+  ctx.fillStyle = nightMode ? 'rgba(130,145,175,0.22)' : 'rgba(255,255,255,0.65)';
   for (let i = 0; i < 5; i++) {
-    const cx = ((i * 95 + timeAcc * (6 + i)) % (W + 120)) - 60;
-    const cy = 54 + (i % 3) * 32;
+    const cx = ((i * 98 + timeAcc * 5 - curveShift * 3) % (W + 120) + (W + 120)) % (W + 120) - 60;
+    const cy = 54 + (i % 3) * 30;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 44, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, 46, 14, 0, 0, Math.PI * 2);
     ctx.ellipse(cx + 22, cy - 8, 28, 12, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  /* Distant rolling hills */
-  ctx.fillStyle = nightMode ? '#243a35' : '#6cb07e';
+  /* Rolling hills */
+  ctx.fillStyle = nightMode ? '#213631' : '#6cb07e';
   ctx.beginPath();
-  ctx.moveTo(0, CY + 14);
-  for (let x = 0; x <= W; x += 28) {
-    const y = CY - 14 - Math.sin(x * 0.025 + 1.2) * 18 - Math.cos(x * 0.011) * 10;
+  ctx.moveTo(0, CY + 20);
+  for (let x = 0; x <= W; x += 24) {
+    const y = CY - 14 - Math.sin(x * 0.024 + curveShift * 0.12) * 18 - Math.cos(x * 0.011) * 10;
     ctx.lineTo(x, y);
   }
-  ctx.lineTo(W, CY + 14);
+  ctx.lineTo(W, CY + 20);
   ctx.closePath();
   ctx.fill();
 
-  /* Ground plane */
-  const g = ctx.createLinearGradient(0, CY, 0, H);
+  /* Ground fill */
+  const gr = ctx.createLinearGradient(0, CY, 0, H);
   if (nightMode) {
-    g.addColorStop(0, '#1e3026');
-    g.addColorStop(0.5, '#16251f');
-    g.addColorStop(1, '#0e1714');
+    gr.addColorStop(0, '#1c2d24'); gr.addColorStop(1, '#0e1714');
   } else {
-    g.addColorStop(0, '#78be77');
-    g.addColorStop(0.45, '#59a667');
-    g.addColorStop(1, '#3d8251');
+    gr.addColorStop(0, '#78be77'); gr.addColorStop(1, '#3b7e4f');
   }
-  ctx.fillStyle = g;
+  ctx.fillStyle = gr;
   ctx.fillRect(0, CY, W, H - CY);
 
-  /* Gravel ballast roadbed */
-  const bl = project3d([-3.1, -1.0, Z_NEAR], FOCAL, CX, CY);
-  const br = project3d([3.1, -1.0, Z_NEAR], FOCAL, CX, CY);
-  const tr = project3d([3.1, -1.0, Z_FAR], FOCAL, CX, CY);
-  const tl = project3d([-3.1, -1.0, Z_FAR], FOCAL, CX, CY);
-  poly([bl, br, tr, tl], nightMode ? '#1e242c' : '#3a424c');
+  /* Winding 3D railway drawn far -> near */
+  const stepZ = (Z_FAR - Z_NEAR) / SEGS;
+  for (let i = SEGS - 1; i >= 0; i--) {
+    const z0 = Z_NEAR + i * stepZ;
+    const z1 = z0 + stepZ + 0.08;
+    const x0 = relCurve(z0), x1 = relCurve(z1);
+    const y0 = -1.0 + relElev(z0) * 0.35;
+    const y1 = -1.0 + relElev(z1) * 0.35;
 
-  /* Wooden sleepers */
-  const step = 1.65, off = scroll % step;
-  for (let z = Z_FAR - off; z >= Z_NEAR; z -= step) {
-    const p0 = project3d([-2.75, -0.99, z], FOCAL, CX, CY);
-    const p1 = project3d([2.75, -0.99, z], FOCAL, CX, CY);
-    const p2 = project3d([2.75, -0.99, z + 0.34], FOCAL, CX, CY);
-    const p3 = project3d([-2.75, -0.99, z + 0.34], FOCAL, CX, CY);
-    poly([p0, p1, p2, p3], nightMode ? '#332d2b' : '#6e5847');
+    /* Ballast bed */
+    poly([
+      project3d([x0 - 1.55, y0, z0], FOCAL, CX, CY),
+      project3d([x0 + 1.55, y0, z0], FOCAL, CX, CY),
+      project3d([x1 + 1.55, y1, z1], FOCAL, CX, CY),
+      project3d([x1 - 1.55, y1, z1], FOCAL, CX, CY),
+    ], (Math.floor((posM + z0) / 3) % 2 === 0) ? (nightMode ? '#242b35' : '#434b56') : (nightMode ? '#1d232c' : '#3a424c'));
+
+    /* Wooden sleepers */
+    if (Math.floor((posM + z0) / 1.5) !== Math.floor((posM + z1) / 1.5)) {
+      poly([
+        project3d([x0 - 1.15, y0 + 0.02, z0], FOCAL, CX, CY),
+        project3d([x0 + 1.15, y0 + 0.02, z0], FOCAL, CX, CY),
+        project3d([x0 + 1.15, y0 + 0.02, z0 + 0.32], FOCAL, CX, CY),
+        project3d([x0 - 1.15, y0 + 0.02, z0 + 0.32], FOCAL, CX, CY),
+      ], nightMode ? '#3b332f' : '#735b49');
+    }
+
+    /* Steel rails */
+    for (const ro of [-0.62, 0.62]) {
+      const a = project3d([x0 + ro, y0 + 0.04, z0], FOCAL, CX, CY);
+      const b = project3d([x1 + ro, y1 + 0.04, z1], FOCAL, CX, CY);
+      if (a && b) {
+        ctx.strokeStyle = nightMode ? '#8da3b8' : '#d5e2ee';
+        ctx.lineWidth = Math.max(1.2, 4.2 / (z0 * 0.42 + 1));
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      }
+    }
+
+    /* Trees / lamps every 7m along the winding curve */
+    const worldIdx = Math.floor((posM + z0) / 7);
+    if (Math.floor((posM + z1) / 7) !== worldIdx) {
+      const side = worldIdx % 2 === 0 ? -1 : 1;
+      const offX = side * (3.2 + (worldIdx % 3) * 1.1);
+      const tx = x0 + offX;
+      if (worldIdx % 4 === 0) {
+        /* Lamp post */
+        const lb = project3d([x0 + side * 2.1, y0, z0], FOCAL, CX, CY);
+        const lt = project3d([x0 + side * 2.1, y0 + 2.4, z0], FOCAL, CX, CY);
+        if (lb && lt) {
+          ctx.strokeStyle = '#5a6572'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(lb[0], lb[1]); ctx.lineTo(lt[0], lt[1]); ctx.stroke();
+          const lr = Math.max(2, Math.min(10, 26 / z0));
+          if (nightMode) {
+            const gl = ctx.createRadialGradient(lt[0], lt[1], 1, lt[0], lt[1], lr * 3);
+            gl.addColorStop(0, 'rgba(255,226,130,0.92)'); gl.addColorStop(1, 'rgba(255,200,90,0)');
+            ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(lt[0], lt[1], lr * 3, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = nightMode ? '#ffe79a' : '#eef2f5';
+          ctx.beginPath(); ctx.arc(lt[0], lt[1], lr * 0.7, 0, Math.PI * 2); ctx.fill();
+        }
+      } else {
+        /* Low-poly pine tree */
+        const s = 0.85 + (worldIdx % 3) * 0.25;
+        poly([
+          project3d([tx - 0.16 * s, y0, z0], FOCAL, CX, CY),
+          project3d([tx + 0.16 * s, y0, z0], FOCAL, CX, CY),
+          project3d([tx + 0.16 * s, y0 + 0.65 * s, z0], FOCAL, CX, CY),
+          project3d([tx - 0.16 * s, y0 + 0.65 * s, z0], FOCAL, CX, CY),
+        ], nightMode ? '#302621' : '#6c4f3d');
+        poly([
+          project3d([tx - 0.9 * s, y0 + 0.55 * s, z0], FOCAL, CX, CY),
+          project3d([tx, y0 + 0.55 * s, z0], FOCAL, CX, CY),
+          project3d([tx, y0 + 2.55 * s, z0], FOCAL, CX, CY),
+        ], nightMode ? '#1e4234' : '#2e6f46');
+        poly([
+          project3d([tx, y0 + 0.55 * s, z0], FOCAL, CX, CY),
+          project3d([tx + 0.9 * s, y0 + 0.55 * s, z0], FOCAL, CX, CY),
+          project3d([tx, y0 + 2.55 * s, z0], FOCAL, CX, CY),
+        ], nightMode ? '#295742' : '#4a995d');
+      }
+    }
   }
 
-  /* Steel rails (3 tracks) */
-  for (let l = 0; l < 3; l++) {
-    const lx = LANE_X[l];
-    for (const rOff of [-0.46, 0.46]) {
-      const a = project3d([lx + rOff, -0.98, Z_NEAR], FOCAL, CX, CY);
-      const b = project3d([lx + rOff, -0.98, Z_FAR], FOCAL, CX, CY);
-      if (a && b) {
-        ctx.strokeStyle = nightMode ? '#7f93a8' : '#c8d6e3';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  /* Station platforms ahead */
+  for (const st of STATIONS) {
+    const dz = st.m - posM;
+    if (dz > 1 && dz < Z_FAR) {
+      const sx = relCurve(dz), sy = -1.0 + relElev(dz) * 0.35;
+      const p0 = project3d([sx + 1.6, sy, Math.max(Z_NEAR, dz - 8)], FOCAL, CX, CY);
+      const p1 = project3d([sx + 3.8, sy, Math.max(Z_NEAR, dz - 8)], FOCAL, CX, CY);
+      const p2 = project3d([sx + 3.8, sy, Math.min(Z_FAR, dz + 10)], FOCAL, CX, CY);
+      const p3 = project3d([sx + 1.6, sy, Math.min(Z_FAR, dz + 10)], FOCAL, CX, CY);
+      poly([p0, p1, p2, p3], '#e3dcd0');
+      const sign = project3d([sx + 2.7, sy + 2.5, dz], FOCAL, CX, CY);
+      if (sign && dz < 42) {
+        ctx.fillStyle = 'rgba(20, 28, 38, 0.86)';
+        ctx.fillRect(sign[0] - 34, sign[1] - 12, 68, 22);
+        ctx.fillStyle = '#ffd166';
+        ctx.font = 'bold 12px Microsoft JhengHei, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(st.name, sign[0], sign[1] + 4);
+      }
+    }
+  }
+
+  /* Signal gantries ahead */
+  for (const sig of SIGNALS) {
+    const dz = sig.m - posM;
+    if (dz > 1 && dz < Z_FAR) {
+      const sx = relCurve(dz), sy = -1.0 + relElev(dz) * 0.35;
+      const pb = project3d([sx - 2.1, sy, dz], FOCAL, CX, CY);
+      const pt = project3d([sx - 2.1, sy + 2.8, dz], FOCAL, CX, CY);
+      if (pb && pt) {
+        ctx.strokeStyle = '#333b44'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(pb[0], pb[1]); ctx.lineTo(pt[0], pt[1]); ctx.stroke();
+        const r = Math.max(4, Math.min(12, 34 / dz));
+        ctx.fillStyle = sig.color === 'yellow' ? '#f6c453' : '#56e391';
+        ctx.beginPath(); ctx.arc(pt[0], pt[1], r, 0, Math.PI * 2); ctx.fill();
       }
     }
   }
 }
 
-function drawRing(cx, cz) {
-  const p = project3d([cx, 0.25, cz], FOCAL, CX, CY);
-  if (!p) return;
-  const r = Math.max(8, Math.min(48, 175 / cz));
-  ctx.lineWidth = Math.max(3, r * 0.16);
-  for (let i = 0; i < 8; i++) {
-    ctx.strokeStyle = i % 2 === 0 ? '#f05a37' : '#ffffff';
-    ctx.beginPath();
-    ctx.arc(p[0], p[1], r, (i * Math.PI) / 4 + timeAcc * 1.4, ((i + 1) * Math.PI) / 4 + timeAcc * 1.4);
-    ctx.stroke();
-  }
+function drawBox(cx, cy, cz, hw, hh, hd, cols) {
+  const v = [
+    project3d([cx - hw, cy - hh, cz - hd], FOCAL, CX, CY),
+    project3d([cx + hw, cy - hh, cz - hd], FOCAL, CX, CY),
+    project3d([cx + hw, cy + hh, cz - hd], FOCAL, CX, CY),
+    project3d([cx - hw, cy + hh, cz - hd], FOCAL, CX, CY),
+    project3d([cx - hw, cy - hh, cz + hd], FOCAL, CX, CY),
+    project3d([cx + hw, cy - hh, cz + hd], FOCAL, CX, CY),
+    project3d([cx + hw, cy + hh, cz + hd], FOCAL, CX, CY),
+    project3d([cx - hw, cy + hh, cz + hd], FOCAL, CX, CY),
+  ];
+  if (v.some((p) => !p)) return;
+  poly([v[3], v[2], v[6], v[7]], cols.top);
+  poly([v[0], v[1], v[2], v[3]], cols.front);
 }
 
-function drawTrain(tx) {
-  ctx.save();
-  ctx.translate(CX, CY);
-  ctx.rotate(tilt * 0.08);
-  ctx.translate(-CX, -CY);
+function drawLocomotive() {
+  /* Centered right on the winding rails! */
+  const bob = speed > 1 ? Math.sin(posM * 1.4) * 0.025 : 0;
+  poly([
+    project3d([-0.82, -0.97, 1.85], FOCAL, CX, CY),
+    project3d([0.82, -0.97, 1.85], FOCAL, CX, CY),
+    project3d([0.82, -0.97, 4.1], FOCAL, CX, CY),
+    project3d([-0.82, -0.97, 4.1], FOCAL, CX, CY),
+  ], 'rgba(0,0,0,0.34)');
 
-  /* Soft ground shadow */
-  const s0 = project3d([tx - 0.72, -0.97, 1.85], FOCAL, CX, CY);
-  const s1 = project3d([tx + 0.72, -0.97, 1.85], FOCAL, CX, CY);
-  const s2 = project3d([tx + 0.72, -0.97, 4.1], FOCAL, CX, CY);
-  const s3 = project3d([tx - 0.72, -0.97, 4.1], FOCAL, CX, CY);
-  poly([s0, s1, s2, s3], 'rgba(0,0,0,0.34)');
+  drawBox(0, -0.34 + bob, 3.0, 0.62, 0.50, 1.05, { front: '#1f5e91', top: '#2b3948' });
+  drawBox(0, -0.58 + bob, 1.94, 0.64, 0.09, 0.05, { front: '#f5c04e', top: '#ffd26b' });
+  drawBox(0, 0.34 + bob, 3.22, 0.48, 0.28, 0.56, { front: '#266da6', top: '#eceff4' });
+  drawBox(0, 0.36 + bob, 2.66, 0.36, 0.17, 0.04, { front: nightMode ? '#ffe18b' : '#b4e4ff', top: '#d8f4ff' });
+  drawBox(0, -0.82 + bob, 1.92, 0.54, 0.13, 0.14, { front: '#d94d3b', top: '#f06350' });
 
-  /* Main locomotive hull (bold cobalt blue + yellow stripe + dark roof) */
-  drawSolidBox(tx, -0.34, 3.0, 0.56, 0.50, 1.05, {
-    front: '#1e5c8e', left: '#17466d', right: '#2976b5', top: '#2b3948'
-  });
-  /* Yellow express racing stripe */
-  drawSolidBox(tx, -0.58, 1.94, 0.58, 0.09, 0.05, {
-    front: '#f5c04e', left: '#d9a438', right: '#ffd26b', top: '#ffd26b'
-  });
-  /* Upper driver cabin */
-  drawSolidBox(tx, 0.34, 3.22, 0.44, 0.28, 0.56, {
-    front: '#256ba3', left: '#1b507b', right: '#3285c7', top: '#eceff4'
-  });
-  /* Windshield glass */
-  drawSolidBox(tx, 0.36, 2.66, 0.34, 0.17, 0.04, {
-    front: nightMode ? '#ffe18b' : '#b4e4ff', left: '#9bd2f0', right: '#d8f4ff', top: '#d8f4ff'
-  });
-  /* Red cowcatcher / bumper */
-  drawSolidBox(tx, -0.82, 1.92, 0.50, 0.13, 0.14, {
-    front: '#d94d3b', left: '#ad3b2c', right: '#f06350', top: '#f06350'
-  });
-  /* Twin headlights */
-  const hl = project3d([tx - 0.32, -0.34, 1.93], FOCAL, CX, CY);
-  const hr = project3d([tx + 0.32, -0.34, 1.93], FOCAL, CX, CY);
-  for (const h of [hl, hr]) {
-    if (!h) continue;
+  for (const xo of [-0.36, 0.36]) {
+    const hl = project3d([xo, -0.34 + bob, 1.92], FOCAL, CX, CY);
+    if (!hl) continue;
     if (nightMode) {
-      const glow = ctx.createRadialGradient(h[0], h[1], 1, h[0], h[1], 24);
-      glow.addColorStop(0, 'rgba(255,232,140,0.95)');
-      glow.addColorStop(1, 'rgba(255,220,100,0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(h[0], h[1], 24, 0, Math.PI * 2); ctx.fill();
+      const gl = ctx.createRadialGradient(hl[0], hl[1], 1, hl[0], hl[1], 28);
+      gl.addColorStop(0, 'rgba(255,232,140,0.95)'); gl.addColorStop(1, 'rgba(255,220,100,0)');
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(hl[0], hl[1], 28, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.fillStyle = '#fff3b0';
-    ctx.beginPath(); ctx.arc(h[0], h[1], 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(hl[0], hl[1], 4.8, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.restore();
-}
 
-function drawRadar() {
-  rCtx.clearRect(0, 0, 92, 92);
-  rCtx.strokeStyle = 'rgba(255,255,255,0.16)';
-  rCtx.lineWidth = 1;
-  rCtx.beginPath();
-  rCtx.moveTo(30, 12); rCtx.lineTo(30, 74);
-  rCtx.moveTo(46, 10); rCtx.lineTo(46, 74);
-  rCtx.moveTo(62, 12); rCtx.lineTo(62, 74);
-  rCtx.stroke();
-
-  for (const o of objs) {
-    const rx = 46 + (o.lane - 1) * 16;
-    const ry = 66 - (o.z / Z_FAR) * 52;
-    rCtx.fillStyle = o.type === 'ring' ? '#ffd166' : '#ff6b57';
-    rCtx.beginPath(); rCtx.arc(rx, ry, o.type === 'ring' ? 3.2 : 3.6, 0, Math.PI * 2); rCtx.fill();
+  /* Rising steam puffs */
+  for (const pf of puffs) {
+    const p = project3d([0, pf.y, pf.z], FOCAL, CX, CY);
+    if (p) {
+      ctx.fillStyle = pf.horn ? `rgba(255,245,190,${(pf.life * 0.75).toFixed(2)})` : `rgba(255,255,255,${(pf.life * 0.62).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(4, (pf.r * FOCAL) / pf.z), 0, Math.PI * 2); ctx.fill();
+    }
   }
-  /* Player chevron */
-  const px = 46 + (lane - 1) * 16;
-  rCtx.fillStyle = '#7bf2a9';
-  rCtx.beginPath();
-  rCtx.moveTo(px, 58); rCtx.lineTo(px - 6, 71); rCtx.lineTo(px, 68); rCtx.lineTo(px + 6, 71);
-  rCtx.closePath();
-  rCtx.fill();
 }
 
 function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (state !== 'pause') {
-    timeAcc += dt;
-    const spd = GEAR_SPEED[gear] + (state === 'play' ? Math.min(6, dist * 0.006) : 0);
-    scroll += spd * dt;
-    tilt *= Math.pow(0.04, dt);
-    if (animT < 1) animT = Math.min(1, animT + dt * 7.5);
+  timeAcc += dt;
+  if (hornFlash > 0) hornFlash = Math.max(0, hornFlash - dt);
 
-    /* Scroll roadside scenery */
-    for (const pr of props) {
-      pr.z -= spd * dt;
-      if (pr.z < Z_NEAR) {
-        pr.z = Z_FAR;
-        pr.x = pr.side * (4.2 + Math.random() * 5.2);
+  if (state === 'play') {
+    if (throttle === 2) speed = Math.min(92, speed + dt * 18);
+    else if (throttle === 0) speed = Math.max(0, speed - dt * 28);
+    else speed = Math.max(0, speed - dt * 2.2);
+
+    posM += (speed / 3.6) * dt * 1.35;
+
+    /* Update active signal limit */
+    for (const sig of SIGNALS) {
+      if (posM >= sig.m - 12 && posM <= sig.m + 95) {
+        curLimit = sig.limit;
+        sigColor = sig.color;
       }
     }
-
-    /* Smoke puffs from locomotive chimney */
-    propT -= dt;
-    if (propT <= 0) {
-      puffs.push({ x: curTrainX(), y: 0.72, z: 3.1, r: 0.16, life: 1 });
-      propT = gear === 2 ? 0.09 : 0.14;
-    }
-    for (let i = puffs.length - 1; i >= 0; i--) {
-      const pf = puffs[i];
-      pf.y += dt * 1.15; pf.z += dt * 2.2; pf.r += dt * 0.42; pf.life -= dt * 1.1;
-      if (pf.life <= 0) puffs.splice(i, 1);
-    }
-
-    if (state === 'play') {
-      dist += spd * dt * 1.2;
-      score += Math.round(dt * spd * 1.4);
-      elSpd.textContent = String(Math.round(spd * 6.2));
-      elDist.textContent = `${Math.floor(dist)}米`;
-      elStatus.textContent = gear === 2 ? '全速冲刺' : gear === 0 ? '稳健慢行' : '穿越山谷';
-
-      spawnT -= dt;
-      if (spawnT <= 0) {
-        const bl = Math.floor(Math.random() * 3);
-        objs.push({ lane: bl, z: Z_FAR, type: 'train' });
-        if (Math.random() < 0.78) {
-          objs.push({ lane: (bl + 1 + Math.floor(Math.random() * 2)) % 3, z: Z_FAR + 1.8, type: 'ring' });
-        }
-        spawnT = Math.max(0.65, 1.45 - gear * 0.25);
-      }
-
-      const tx = curTrainX();
-      for (let i = objs.length - 1; i >= 0; i--) {
-        const o = objs[i];
-        o.z -= spd * dt;
-        if (o.z > 2.0 && o.z < 3.6 && Math.abs(LANE_X[o.lane] - tx) < 0.85) {
-          if (o.type === 'ring') {
-            score += 100;
-            elStatus.textContent = '穿过圆环 +100';
-            objs.splice(i, 1);
-            continue;
-          } else {
-            hp--;
-            updateHpBars();
-            objs.splice(i, 1);
-            if (hp <= 0) {
-              state = 'over';
-              if (score > best) { best = score; localStorage.setItem('wuxi_rail3d_best', String(best)); }
-              elOTitle.textContent = '列车出轨';
-              elOSub.textContent = `得分 ${score} · 最高 ${best}`;
-              elOCta.textContent = '再跑一趟';
-              elOverlay.classList.remove('hide');
-              break;
-            }
-          }
-        }
-        if (o.z < Z_NEAR) objs.splice(i, 1);
-      }
-    } else if (state === 'title') {
-      if (objs.length === 0) {
-        objs.push({ lane: 0, z: 16, type: 'train' }, { lane: 2, z: 24, type: 'train' }, { lane: 1, z: 12, type: 'ring' });
-      }
-      for (const o of objs) {
-        o.z -= spd * dt * 0.45;
-        if (o.z < 5) o.z = Z_FAR;
-      }
-      elSpd.textContent = '82';
-    }
-  }
-
-  /* Render full 3D layered world */
-  drawSkyAndTerrain();
-
-  /* Painter's algorithm: far -> near */
-  const renderList = [];
-  for (const pr of props) renderList.push({ z: pr.z, kind: 'prop', data: pr });
-  for (const o of objs) renderList.push({ z: o.z, kind: 'obj', data: o });
-  renderList.sort((a, b) => b.z - a.z);
-
-  for (const item of renderList) {
-    if (item.kind === 'prop') {
-      const pr = item.data;
-      if (pr.kind === 'tower') drawTower(pr.x, pr.z);
-      else if (pr.kind === 'lamp') drawLamp(pr.x, pr.z);
-      else drawTree(pr.x, pr.z, pr.s);
+    if (speed > curLimit + 6) {
+      elStatus.textContent = '超速！请减速';
+    } else if (STATIONS[stIdx] && STATIONS[stIdx].m - posM < 85 && STATIONS[stIdx].m - posM > -20) {
+      elStatus.textContent = `进站：${STATIONS[stIdx].name}`;
     } else {
-      const o = item.data;
-      const ox = LANE_X[o.lane];
-      if (o.type === 'ring') {
-        drawRing(ox, o.z);
-      } else {
-        drawSolidBox(ox, -0.18, o.z, 0.62, 0.78, 1.3, {
-          front: nightMode ? '#7f332c' : '#c84b3a',
-          left: '#8c3125', right: '#e05f4c', top: '#eceff4'
-        });
+      elStatus.textContent = sigColor === 'yellow' ? '前方黄灯减速' : '绿灯通行';
+    }
+
+    /* Check station stop */
+    const st = STATIONS[stIdx];
+    if (st) {
+      const rem = st.m - posM;
+      elNext.textContent = `${Math.max(0, Math.round(rem))}m`;
+      if (Math.abs(rem) <= 18 && speed < 3) {
+        score += 100;
+        elStatus.textContent = `完美停靠 +100`;
+        stIdx++;
+        if (stIdx >= STATIONS.length) {
+          state = 'done';
+          elOTitle.textContent = '全线准点抵达';
+          elOSub.textContent = `总分 ${score} · 完美完成 3 站停靠`;
+          elOCta.textContent = '再次发车';
+          elOverlay.classList.remove('hide');
+        } else {
+          setThrottle(2);
+        }
+      } else if (rem < -24) {
+        elStatus.textContent = `错过 ${st.name}`;
+        stIdx++;
       }
     }
-  }
 
-  /* Steam puffs behind/above player locomotive */
-  for (const pf of puffs) {
-    const p = project3d([pf.x, pf.y, pf.z], FOCAL, CX, CY);
-    if (p) {
-      ctx.fillStyle = `rgba(255,255,255,${(pf.life * 0.65).toFixed(2)})`;
-      ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(3, (pf.r * FOCAL) / pf.z), 0, Math.PI * 2); ctx.fill();
+    if (speed > 2 && Math.random() < (throttle === 2 ? 0.35 : 0.16)) {
+      puffs.push({ z: 3.1, y: 0.72, r: 0.16, life: 1.0, horn: false });
     }
+  } else if (state === 'title') {
+    posM += dt * 7;
+    if (Math.random() < 0.14) puffs.push({ z: 3.1, y: 0.72, r: 0.16, life: 1.0, horn: false });
   }
 
-  drawTrain(curTrainX());
-  drawRadar();
+  for (let i = puffs.length - 1; i >= 0; i--) {
+    const pf = puffs[i];
+    pf.y += dt * 1.1; pf.z += dt * 1.8; pf.r += dt * 0.4; pf.life -= dt * 1.05;
+    if (pf.life <= 0) puffs.splice(i, 1);
+  }
+
+  drawWorld();
+  drawLocomotive();
+
+  elSpd.textContent = String(Math.round(speed));
+  elLim.textContent = String(curLimit);
+  elScore.textContent = String(score);
+  elSigDot.style.background = sigColor === 'yellow' ? '#f6c453' : '#56e391';
   requestAnimationFrame(tick);
 }
 
