@@ -1,5 +1,35 @@
 #include "overdrive_fx.h"
 
+static uint32_t u64_div_u32_fx(uint64_t n, uint32_t d)
+{
+    uint32_t rem = 0u;
+    uint32_t q = 0u;
+    int i;
+    if ((n >> 32) == 0u) return (uint32_t)n / d;
+    for (i = 63; i >= 0; i--) {
+        uint32_t bit = (uint32_t)((n >> i) & 1u);
+        uint32_t carry = rem >> 31;
+        rem = (rem << 1) | bit;
+        if (carry || rem >= d) {
+            rem -= d;
+            if (i < 32) q |= (1u << i);
+        }
+    }
+    return q;
+}
+
+static int32_t s64_div_s32_fx(int64_t n, int32_t d)
+{
+    int neg = 0;
+    uint64_t un;
+    uint32_t ud;
+    uint32_t q;
+    if (n < 0) { un = (uint64_t)(-(n + 1)) + 1u; neg ^= 1; } else { un = (uint64_t)n; }
+    if (d < 0) { ud = (uint32_t)(-(d + 1)) + 1u; neg ^= 1; } else { ud = (uint32_t)d; }
+    q = u64_div_u32_fx(un, ud);
+    return neg ? -(int32_t)q : (int32_t)q;
+}
+
 /* Parabolic Q16.16 sine approximation (Bhaskara-inspired, zero ROM tables).
  * Input: integer degrees (any range, wrapped to 0..359).
  * Output: [-65536, +65536], max error < 0.002. */
@@ -9,11 +39,12 @@ int32_t od_sin_q16(int32_t angle_deg)
     int32_t neg = 0;
     if (a < 0) a += 360;
     if (a >= 180) { a -= 180; neg = 1; }
-    /* Bhaskara I in integer arithmetic:
-     * sin(x) ~= 4x(180 - x) / (40500 - x(180 - x)) */
-    int64_t t = (int64_t)a * (int64_t)(180 - a);
-    int64_t num = 4 * t * 65536;
-    int64_t den = 40500 - t;
+    /* Bhaskara I in pure 32-bit unsigned integer arithmetic:
+     * sin(x) ~= 4x(180 - x) / (40500 - x(180 - x))
+     * max t = 90 * 90 = 8100 -> t << 18 = 2,123,366,400 < UINT32_MAX */
+    uint32_t t = (uint32_t)a * (uint32_t)(180 - a);
+    uint32_t num = t << 18;
+    uint32_t den = 40500u - t;
     int32_t val = (int32_t)(num / den);
     return neg ? -val : val;
 }
@@ -40,8 +71,8 @@ int od_project_3d_q16(const int32_t p[3], int32_t focal_px,
 {
     /* Require positive depth >= 0.25 (16384 in Q16.16) to avoid divide-by-zero */
     if (!p || !sx || !sy || p[2] < 16384) return 0;
-    *sx = cx + (int32_t)(((int64_t)p[0] * (int64_t)focal_px) / (int64_t)p[2]);
-    *sy = cy - (int32_t)(((int64_t)p[1] * (int64_t)focal_px) / (int64_t)p[2]);
+    *sx = cx + s64_div_s32_fx((int64_t)p[0] * (int64_t)focal_px, p[2]);
+    *sy = cy - s64_div_s32_fx((int64_t)p[1] * (int64_t)focal_px, p[2]);
     return 1;
 }
 

@@ -1,0 +1,330 @@
+<template>
+  <div class="page">
+    <div class="header">
+      <text class="brand">WUXI</text>
+      <text class="meta">{{ totalMs }} ms</text>
+    </div>
+
+    <div class="card">
+      <div class="row-between">
+        <text class="label">BPM</text>
+        <div class="stepper">
+          <text class="step-btn" onclick="stepBpm(-8)">-</text>
+          <text class="val">{{ bpm }}</text>
+          <text class="step-btn" onclick="stepBpm(8)">+</text>
+        </div>
+      </div>
+
+      <div class="chips">
+        <text class="chip {{ preset === 'heartbeat' ? 'chip-on' : '' }}" onclick="applyPreset('heartbeat')">心跳</text>
+        <text class="chip {{ preset === 'edm' ? 'chip-on' : '' }}" onclick="applyPreset('edm')">電音</text>
+        <text class="chip {{ preset === 'swing' ? 'chip-on' : '' }}" onclick="applyPreset('swing')">搖擺</text>
+      </div>
+
+      <div class="bars">
+        <div class="bar-wrap" for="{{ bars }}">
+          <div class="bar" style="height: {{ $item.h }}px; opacity: {{ $item.o }};"></div>
+        </div>
+      </div>
+      <text class="pat-line">[{{ patternText }}]</text>
+    </div>
+
+    <div class="card fx-card">
+      <canvas id="fxCanvas" class="fx-canvas" width="288" height="108"></canvas>
+      <text class="fx-caption">3D Projection · FFT Spectrum · EaseOut</text>
+    </div>
+
+    <text class="play-btn" onclick="playHaptic">播放觸覺波形</text>
+  </div>
+</template>
+
+<script>
+import vibrator from '@system.vibrator'
+import { synthHapticPattern, easeOutCubic, project3d } from '../../common/overdrive.js'
+
+const CUBE_VERTS = [
+  [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+  [-1, -1,  1], [1, -1,  1], [1, 1,  1], [-1, 1,  1],
+]
+const CUBE_EDGES = [
+  [0, 1], [1, 2], [2, 3], [3, 0],
+  [4, 5], [5, 6], [6, 7], [7, 4],
+  [0, 4], [1, 5], [2, 6], [3, 7],
+]
+
+export default {
+  private: {
+    bpm: 128,
+    energy: 90,
+    swingPct: 8,
+    preset: 'edm',
+    pattern: [],
+    patternText: '',
+    totalMs: 0,
+    bars: [],
+    angle: 0,
+    timer: null,
+  },
+
+  onInit() {
+    this.rebuildPattern()
+  },
+
+  onShow() {
+    this.drawFx()
+    this.timer = setInterval(() => {
+      this.angle = (this.angle + 6) % 360
+      this.drawFx()
+    }, 66)
+  },
+
+  onHide() {
+    if (this.timer) {
+      clearInterval(this.timer)
+      this.timer = null
+    }
+  },
+
+  onDestroy() {
+    this.onHide()
+  },
+
+  applyPreset(name) {
+    this.preset = name
+    if (name === 'heartbeat') {
+      this.bpm = 72; this.energy = 55; this.swingPct = 0
+    } else if (name === 'edm') {
+      this.bpm = 128; this.energy = 90; this.swingPct = 8
+    } else {
+      this.bpm = 112; this.energy = 70; this.swingPct = 18
+    }
+    this.rebuildPattern()
+  },
+
+  stepBpm(delta) {
+    const next = this.bpm + delta
+    this.bpm = next < 60 ? 60 : next > 200 ? 200 : next
+    this.rebuildPattern()
+  },
+
+  rebuildPattern() {
+    const pat = synthHapticPattern({
+      bpm: this.bpm,
+      energy: this.energy,
+      swingPct: this.swingPct,
+      beats: 4,
+    })
+    this.pattern = pat
+    this.patternText = pat.join(', ')
+    let sum = 0
+    for (let i = 0; i < pat.length; i++) sum += pat[i]
+    this.totalMs = sum
+    this.bars = pat.map((v, i) => {
+      const isOn = i % 2 === 0
+      const ratio = isOn ? v / 90 : v / 700
+      return {
+        h: Math.max(8, Math.min(44, Math.round(easeOutCubic(ratio) * 44))),
+        o: isOn ? 1 : 0.25,
+      }
+    })
+  },
+
+  playHaptic() {
+    try {
+      vibrator.vibrate({ mode: 'short' })
+    } catch (e) {
+      /* Safe fallback on simulators without vibrator */
+    }
+  },
+
+  drawFx() {
+    const canvas = this.$element('fxCanvas')
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    ctx.fillStyle = '#0B0B0C'
+    ctx.fillRect(0, 0, 288, 108)
+
+    /* Left: Rotating 3D wireframe cube via WUXI project3d */
+    const rad = (this.angle * Math.PI) / 180
+    const s = Math.sin(rad)
+    const c = Math.cos(rad)
+    const projected = CUBE_VERTS.map(([x, y, z]) => {
+      const rx = x * c + z * s
+      const rz = -x * s + z * c + 4.0
+      return project3d([rx, y * 0.9, rz], 112, 74, 54)
+    })
+
+    ctx.strokeStyle = '#FFFFFF'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    for (const [a, b] of CUBE_EDGES) {
+      const pa = projected[a]
+      const pb = projected[b]
+      if (pa && pb) {
+        ctx.moveTo(pa[0], pa[1])
+        ctx.lineTo(pb[0], pb[1])
+      }
+    }
+    ctx.stroke()
+
+    /* Right: Dynamic monochrome spectrum bars */
+    const count = 8
+    for (let i = 0; i < count; i++) {
+      const phase = ((this.angle * 2 + i * 36) * Math.PI) / 180
+      const level = easeOutCubic(0.5 + 0.5 * Math.sin(phase))
+      const h = Math.max(10, Math.round(level * 64))
+      ctx.fillStyle = i % 2 === 0 ? '#FFFFFF' : '#8A8A90'
+      ctx.fillRect(156 + i * 16, 86 - h, 10, h)
+    }
+  },
+}
+</script>
+
+<style>
+.page {
+  width: 336px;
+  height: 480px;
+  background-color: #000000;
+  flex-direction: column;
+  padding: 20px 18px 18px 18px;
+}
+
+.header {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.brand {
+  color: #ffffff;
+  font-size: 28px;
+  font-weight: bold;
+}
+
+.meta {
+  color: #9e9ea5;
+  font-size: 18px;
+}
+
+.card {
+  background-color: #0f0f11;
+  border-radius: 24px;
+  padding: 14px 16px;
+  flex-direction: column;
+  margin-bottom: 12px;
+  border: 1px solid #26262a;
+}
+
+.row-between {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.label {
+  color: #c8c8ce;
+  font-size: 20px;
+}
+
+.stepper {
+  flex-direction: row;
+  align-items: center;
+}
+
+.step-btn {
+  width: 40px;
+  height: 36px;
+  border-radius: 18px;
+  background-color: #1e1e22;
+  color: #ffffff;
+  font-size: 24px;
+  text-align: center;
+}
+
+.val {
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: bold;
+  width: 58px;
+  text-align: center;
+}
+
+.chips {
+  flex-direction: row;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.chip {
+  width: 82px;
+  height: 36px;
+  border-radius: 18px;
+  background-color: #1a1a1e;
+  color: #a0a0a8;
+  font-size: 18px;
+  text-align: center;
+}
+
+.chip-on {
+  background-color: #ffffff;
+  color: #000000;
+  font-weight: bold;
+}
+
+.bars {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: flex-end;
+  height: 46px;
+  margin-bottom: 8px;
+}
+
+.bar-wrap {
+  width: 24px;
+  justify-content: center;
+  align-items: flex-end;
+}
+
+.bar {
+  width: 12px;
+  border-radius: 6px;
+  background-color: #ffffff;
+}
+
+.pat-line {
+  color: #7c7c84;
+  font-size: 14px;
+  lines: 1;
+}
+
+.fx-card {
+  padding: 10px 6px;
+  align-items: center;
+}
+
+.fx-canvas {
+  width: 288px;
+  height: 108px;
+}
+
+.fx-caption {
+  color: #76767e;
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.play-btn {
+  width: 300px;
+  height: 56px;
+  border-radius: 28px;
+  background-color: #ffffff;
+  color: #000000;
+  font-size: 22px;
+  font-weight: bold;
+  text-align: center;
+}
+</style>

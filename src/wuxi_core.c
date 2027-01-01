@@ -67,10 +67,10 @@ void wuxi_fill_tri_565(uint16_t *fb, int32_t w, int32_t h,
         int second = (y > y1) || (y1 == y0);
         int32_t seg_h = second ? (y2 - y1) : (y1 - y0);
         if (seg_h == 0) continue;
-        int32_t ax = x0 + (int32_t)(((int64_t)(x2 - x0) * (y - y0)) / total_h);
+        int32_t ax = x0 + ((x2 - x0) * (y - y0)) / total_h;
         int32_t bx = second
-            ? x1 + (int32_t)(((int64_t)(x2 - x1) * (y - y1)) / seg_h)
-            : x0 + (int32_t)(((int64_t)(x1 - x0) * (y - y0)) / seg_h);
+            ? x1 + ((x2 - x1) * (y - y1)) / seg_h
+            : x0 + ((x1 - x0) * (y - y0)) / seg_h;
         draw_span(fb, w, h, y, ax, bx, color);
     }
 }
