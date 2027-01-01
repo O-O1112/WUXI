@@ -2,15 +2,15 @@ schema = 1
 
 [module]
 id = "overdrive"
-version = "0.1.0"
-version_code = 1
+version = "0.3.0"
+version_code = 3
 kind = "portable"
 language = "c"
 lifecycle = "resident-after-activation"
 canopus_abi = "2"
 
 [build]
-sources = ["src/overdrive.c", "src/overdrive_dsp.c"]
+sources = ["src/overdrive.c", "src/overdrive_dsp.c", "src/overdrive_fx.c"]
 include_dirs = ["include"]
 
 [capabilities]

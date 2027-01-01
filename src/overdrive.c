@@ -291,7 +291,7 @@ static int32_t on_prepare(const struct canopus_context_v1 *ctx)
 static int32_t on_activate(const struct canopus_context_v1 *ctx)
 {
     if (canopus_services_has(ctx, CANOPUS_SVC_LOG, 1) && ctx->services && ctx->services->log_write) {
-        ctx->services->log_write(ctx, CANOPUS_LOG_INFO, "overdrive v0.2.1 active");
+        ctx->services->log_write(ctx, CANOPUS_LOG_INFO, "overdrive v0.3.0 active");
     }
     publish_telemetry(ctx);
     if (ctx->ui && ctx->ui->set_entry) {
@@ -331,7 +331,7 @@ static const struct canopus_module_descriptor_v1 s_descriptor = {
     CANOPUS_ABI_MINOR,
     0u,
     "overdrive",
-    "0.2.1",
+    "0.3.0",
     "",
     "",
     on_prepare,

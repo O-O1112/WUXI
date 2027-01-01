@@ -13,9 +13,10 @@
 #define OVERDRIVE_SDK_H
 
 #include "overdrive_dsp.h"
+#include "overdrive_fx.h"
 
 #define OVERDRIVE_SDK_VERSION_MAJOR 0u
-#define OVERDRIVE_SDK_VERSION_MINOR 2u
+#define OVERDRIVE_SDK_VERSION_MINOR 3u
 #define OVERDRIVE_SDK_VERSION_PATCH 0u
 
 /* Standardized Canopus Bus topics (payload: uint32_t little-endian) */
