@@ -99,7 +99,7 @@ static int32_t play_pattern(const struct canopus_context_v1 *ctx,
 static int32_t render(const struct canopus_context_v1 *ctx, struct canopus_ui_context_v1 *ui)
 {
     struct canopus_ui_tree_v1 *tree = 0;
-    const char *title = "OVERDRIVE";
+    const char *title = "WUXI";
     char bat_buf[16] = "--";
     char res_buf[24] = "--";
     char up_buf[20]  = "--";
@@ -279,7 +279,7 @@ static int32_t on_event(const struct canopus_context_v1 *ctx,
 }
 
 static const struct canopus_ui_entry_v1 s_entry = {
-    sizeof(struct canopus_ui_entry_v1), "OVERDRIVE", on_open, on_event, 0, 0, 0, 0, 0, 0,
+    sizeof(struct canopus_ui_entry_v1), "WUXI", on_open, on_event, 0, 0, 0, 0, 0, 0,
 };
 
 static int32_t on_prepare(const struct canopus_context_v1 *ctx)
@@ -291,7 +291,7 @@ static int32_t on_prepare(const struct canopus_context_v1 *ctx)
 static int32_t on_activate(const struct canopus_context_v1 *ctx)
 {
     if (canopus_services_has(ctx, CANOPUS_SVC_LOG, 1) && ctx->services && ctx->services->log_write) {
-        ctx->services->log_write(ctx, CANOPUS_LOG_INFO, "overdrive v0.3.0 active");
+        ctx->services->log_write(ctx, CANOPUS_LOG_INFO, "wuxi v0.4.0 active");
     }
     publish_telemetry(ctx);
     if (ctx->ui && ctx->ui->set_entry) {
@@ -331,7 +331,7 @@ static const struct canopus_module_descriptor_v1 s_descriptor = {
     CANOPUS_ABI_MINOR,
     0u,
     "overdrive",
-    "0.3.0",
+    "0.4.0",
     "",
     "",
     on_prepare,

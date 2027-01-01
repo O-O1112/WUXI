@@ -1,22 +1,23 @@
-/* OVERDRIVE Developer SDK — Single unified header (v0.2.0 "Bento")
+/* WUXI Developer SDK (formerly OVERDRIVE) — Single unified header (v0.4.0)
  *
  * Pure developer runtime for Xiaomi Vela wearables on Canopus ABI 2.
  * No bundled bloat games — clean, zero-heap, deterministic primitives:
  *
- *   1. HAPTICS   — Adaptive LRA music beat synthesizer (BPM + energy + swing)
- *   2. GFX       — Zero-alloc O(W) RGB565 sliding-window glass blur
- *   3. MATH/IMU  — Q16.16 fixed-point isqrt, EMA filter, overflow-safe mag
- *   4. DISPLAY   — Safe wake-lock, brightness control & screen metrics
- *   5. BUS/SYS   — Standardized telemetry event topics for inter-module IPC
+ *   1. HAPTICS    — Adaptive LRA music beat synthesizer (BPM + energy + swing)
+ *   2. GFX/BLUR   — Zero-alloc O(W) RGB565 blur, Bayer dither, blend & glow
+ *   3. 3D/PHYSICS — Lookup-free Q16.16 trig, Y-rot, 3D proj, particle bounce
+ *   4. RASTER/FFT — RGB565 line/tri rasterizer, 64-pt Q15 FFT, RLE decoder
+ *   5. DISPLAY/BUS— Safe wake-lock, brightness & standardized telemetry bus
  */
 #ifndef OVERDRIVE_SDK_H
 #define OVERDRIVE_SDK_H
 
 #include "overdrive_dsp.h"
 #include "overdrive_fx.h"
+#include "wuxi_core.h"
 
 #define OVERDRIVE_SDK_VERSION_MAJOR 0u
-#define OVERDRIVE_SDK_VERSION_MINOR 3u
+#define OVERDRIVE_SDK_VERSION_MINOR 4u
 #define OVERDRIVE_SDK_VERSION_PATCH 0u
 
 /* Standardized Canopus Bus topics (payload: uint32_t little-endian) */
