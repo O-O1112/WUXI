@@ -3,27 +3,27 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>WUXI RAIL 3D</title>
+<title>WUXI RAIL 3D — Low-Poly Express</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   html, body {
     height: 100%;
-    background: #040405;
+    background: #0d1117;
     color: #fff;
     font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 14px;
+    gap: 12px;
   }
   .watch {
     width: 356px;
     height: 500px;
     border-radius: 66px;
     padding: 10px;
-    background: linear-gradient(145deg, #2b2b30, #111114);
-    box-shadow: 0 24px 64px rgba(0,0,0,0.85), inset 0 0 0 1px rgba(255,255,255,0.12);
+    background: linear-gradient(145deg, #323741, #12151b);
+    box-shadow: 0 28px 72px rgba(0,0,0,0.85), inset 0 0 0 1px rgba(255,255,255,0.14);
     position: relative;
   }
   .screen {
@@ -31,298 +31,692 @@
     height: 480px;
     border-radius: 56px;
     overflow: hidden;
-    background: #070709;
+    background: #5ca4d6;
     position: relative;
     cursor: pointer;
   }
   canvas { display: block; width: 336px; height: 480px; }
-  .hud {
+  .top-hud {
     position: absolute;
-    top: 22px;
-    left: 0;
-    width: 336px;
-    text-align: center;
+    top: 16px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     pointer-events: none;
   }
-  .score { font-size: 42px; font-weight: 800; line-height: 1; letter-spacing: -1px; }
-  .meta { font-size: 13px; color: #8c8c96; margin-top: 6px; letter-spacing: 0.6px; }
+  .pill-btn {
+    pointer-events: auto;
+    height: 32px;
+    min-width: 34px;
+    padding: 0 10px;
+    border-radius: 10px;
+    background: rgba(24, 32, 42, 0.78);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: #e9f2f7;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+  .status-pill {
+    height: 34px;
+    padding: 0 16px;
+    border-radius: 12px;
+    background: rgba(24, 32, 42, 0.78);
+    border: 1px solid rgba(255,255,255,0.16);
+    color: #f6c453;
+    font-size: 15px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    backdrop-filter: blur(4px);
+  }
+  .bot-hud {
+    position: absolute;
+    bottom: 14px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .gauge {
+    width: 82px;
+    padding: 8px 10px;
+    border-radius: 14px;
+    background: rgba(22, 30, 39, 0.80);
+    border: 1px solid rgba(255,255,255,0.15);
+    font-size: 12px;
+    color: #a9c0d4;
+    line-height: 1.4;
+  }
+  .gauge b { color: #fff; font-size: 15px; float: right; }
+  .bars {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .bars i {
+    flex: 1;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255,255,255,0.18);
+  }
+  .bars i.on { background: #72e6a4; }
+  .throttle {
+    pointer-events: auto;
+    width: 58px;
+    padding: 6px;
+    border-radius: 14px;
+    background: rgba(22, 30, 39, 0.80);
+    border: 1px solid rgba(255,255,255,0.15);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .gear {
+    height: 26px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #9bb0c1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .gear.active {
+    background: #ef6a3b;
+    color: #fff;
+  }
+  .radar-wrap {
+    width: 92px;
+    height: 92px;
+    border-radius: 50%;
+    background: rgba(18, 25, 34, 0.86);
+    border: 2px solid rgba(255,255,255,0.22);
+    position: relative;
+    overflow: hidden;
+  }
+  .radar-dist {
+    position: absolute;
+    bottom: 8px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: #e6f2ff;
+  }
   .overlay {
     position: absolute;
     inset: 0;
-    background: rgba(7,7,9,0.70);
-    backdrop-filter: blur(4px);
+    background: rgba(14, 24, 38, 0.56);
+    backdrop-filter: blur(5px);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 12px;
+    gap: 10px;
     text-align: center;
+    z-index: 10;
   }
   .overlay.hide { display: none; }
-  .title { font-size: 30px; font-weight: 800; letter-spacing: 1px; }
-  .sub { font-size: 15px; color: #b8b8c2; }
+  .title { font-size: 30px; font-weight: 900; text-shadow: 0 3px 12px rgba(0,0,0,0.5); }
+  .sub { font-size: 15px; color: #e2eef7; text-shadow: 0 1px 6px rgba(0,0,0,0.5); }
   .cta {
-    margin-top: 10px;
+    margin-top: 8px;
     padding: 12px 34px;
     border-radius: 999px;
-    background: #fff;
-    color: #000;
+    background: #ef6a3b;
+    color: #fff;
     font-size: 18px;
     font-weight: 800;
+    box-shadow: 0 8px 20px rgba(239, 106, 59, 0.45);
   }
-  .hint { font-size: 12px; color: #666670; letter-spacing: 0.5px; }
+  .hint { font-size: 12px; color: #8c98a6; }
 </style>
 </head>
 <body>
   <div class="watch">
     <div class="screen" id="screen">
       <canvas id="game" width="336" height="480"></canvas>
-      <div class="hud">
-        <div class="score" id="score">0</div>
-        <div class="meta" id="meta">96 BPM · BEST 0</div>
+
+      <div class="top-hud">
+        <div class="pill-btn" id="btnPause">II</div>
+        <div class="status-pill" id="statusPill">穿越山谷</div>
+        <div class="pill-btn" id="btnMode">日夜</div>
       </div>
+
+      <div class="bot-hud">
+        <div class="gauge">
+          <div>高 <b id="gAlt">0</b></div>
+          <div>速 <b id="gSpd">82</b></div>
+          <div class="bars"><i class="on" id="b1"></i><i class="on" id="b2"></i><i class="on" id="b3"></i></div>
+        </div>
+        <div class="radar-wrap">
+          <canvas id="radar" width="92" height="92"></canvas>
+          <div class="radar-dist" id="rDist">0米</div>
+        </div>
+        <div class="throttle" id="throttle">
+          <div class="gear" data-g="2">快</div>
+          <div class="gear active" data-g="1">稳</div>
+          <div class="gear" data-g="0">慢</div>
+        </div>
+      </div>
+
       <div class="overlay" id="overlay">
-        <div class="title" id="oTitle">WUXI RAIL 3D</div>
-        <div class="sub" id="oSub">點左 / 點右 或 ← → 切換軌道</div>
-        <div class="cta" id="oCta">開始發車</div>
+        <div class="title" id="oTitle">WUXI 铁路快线</div>
+        <div class="sub" id="oSub">点左 / 点右 或 ← → 切换轨道</div>
+        <div class="cta" id="oCta">开始发车</div>
       </div>
     </div>
   </div>
-  <div class="hint">← / → 或 A / D 換道 · 空白鍵 / 點擊發車 · 引擎：WUXI project3d + easeOutCubic</div>
+  <div class="hint">← / → 换道 · 右下切 快/稳/慢 · 右上切 日/夜 · 引擎：WUXI project3d + 实心低多边形渲染</div>
 
 <script>
-// Exact WUXI SDK helpers (from sdk/overdrive.js)
+// Exact WUXI SDK math helpers
 function easeOutCubic(t01) {
   const t = Math.max(0, Math.min(1, Number(t01) || 0));
   const inv = 1 - t;
   return 1 - inv * inv * inv;
 }
 function project3d(p, focalPx, cx, cy) {
-  if (!p || p[2] < 0.25) return null;
-  return [
-    Math.round(cx + (p[0] * focalPx) / p[2]),
-    Math.round(cy - (p[1] * focalPx) / p[2]),
-  ];
+  if (!p || p[2] < 0.35) return null;
+  return [cx + (p[0] * focalPx) / p[2], cy - (p[1] * focalPx) / p[2]];
 }
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const elScore = document.getElementById('score');
-const elMeta = document.getElementById('meta');
+const rCanvas = document.getElementById('radar');
+const rCtx = rCanvas.getContext('2d');
+
+const W = 336, H = 480, CX = 168, CY = 186, FOCAL = 238;
+const LANE_X = [-1.75, 0, 1.75];
+const Z_NEAR = 0.85, Z_FAR = 38;
+const GEAR_SPEED = [8.5, 13.0, 18.2];
+
+let state = 'title'; // title | play | pause | over
+let nightMode = false;
+let gear = 1;
+let lane = 1, fromX = 0, animT = 1, tilt = 0;
+let dist = 0, score = 0, hp = 3, best = Number(localStorage.getItem('wuxi_rail3d_best') || 0);
+let scroll = 0, spawnT = 0, propT = 0, timeAcc = 0, last = performance.now();
+let objs = [], props = [], puffs = [];
+
 const elOverlay = document.getElementById('overlay');
 const elOTitle = document.getElementById('oTitle');
 const elOSub = document.getElementById('oSub');
 const elOCta = document.getElementById('oCta');
+const elStatus = document.getElementById('statusPill');
+const elSpd = document.getElementById('gSpd');
+const elAlt = document.getElementById('gAlt');
+const elDist = document.getElementById('rDist');
 
-const W = 336, H = 480, CX = 168, CY = 158, FOCAL = 230;
-const LANE_X = [-1.55, 0, 1.55];
-const Z_NEAR = 0.8, Z_FAR = 28;
-
-let state = 'title';
-let score = 0, best = Number(localStorage.getItem('wuxi_rail_best') || 0);
-let bpm = 96, lane = 1, fromX = 0, animT = 1;
-let speed = 9.5, scroll = 0, spawnT = 0;
-let objs = [], sparks = [], last = performance.now();
-
-function currentTrainX() {
-  const target = LANE_X[lane];
-  return fromX + (target - fromX) * easeOutCubic(animT);
+function curTrainX() {
+  return fromX + (LANE_X[lane] - fromX) * easeOutCubic(animT);
 }
 function shiftLane(dir) {
   if (state !== 'play') return;
   const next = Math.max(0, Math.min(2, lane + dir));
   if (next === lane) return;
-  fromX = currentTrainX();
+  fromX = curTrainX();
   lane = next;
   animT = 0;
+  tilt = dir * 0.22;
+}
+function setGear(g) {
+  gear = g;
+  document.querySelectorAll('.gear').forEach((el) => {
+    el.classList.toggle('active', Number(el.dataset.g) === g);
+  });
+}
+function updateHpBars() {
+  for (let i = 1; i <= 3; i++) {
+    document.getElementById('b' + i).classList.toggle('on', i <= hp);
+  }
 }
 function startGame() {
   state = 'play';
-  score = 0; bpm = 96; lane = 1; fromX = 0; animT = 1;
-  speed = 9.5; spawnT = 0.6; objs = []; sparks = [];
+  lane = 1; fromX = 0; animT = 1; tilt = 0;
+  dist = 0; score = 0; hp = 3; spawnT = 0.5;
+  objs = []; puffs = [];
+  updateHpBars();
   elOverlay.classList.add('hide');
 }
-function burst(x, y, z, n) {
-  for (let i = 0; i < n; i++) {
-    sparks.push({
-      x, y, z,
-      vx: (Math.random() - 0.5) * 4.5,
-      vy: Math.random() * 3.5 + 0.5,
-      vz: (Math.random() - 0.5) * 3.0,
-      life: 1,
-    });
-  }
-}
 
+document.getElementById('btnPause').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  if (state === 'play') {
+    state = 'pause';
+    elOTitle.textContent = '已暂停';
+    elOSub.textContent = `里程 ${Math.floor(dist)} 米 · 得分 ${score}`;
+    elOCta.textContent = '继续行驶';
+    elOverlay.classList.remove('hide');
+  } else if (state === 'pause') {
+    state = 'play';
+    elOverlay.classList.add('hide');
+  }
+});
+document.getElementById('btnMode').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  nightMode = !nightMode;
+});
+document.getElementById('throttle').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  const g = e.target.dataset && e.target.dataset.g;
+  if (g !== undefined) setGear(Number(g));
+});
 document.getElementById('screen').addEventListener('pointerdown', (e) => {
+  if (state === 'pause') { state = 'play'; elOverlay.classList.add('hide'); return; }
   if (state !== 'play') { startGame(); return; }
-  const rect = e.currentTarget.getBoundingClientRect();
-  shiftLane(e.clientX - rect.left < rect.width / 2 ? -1 : 1);
+  const r = e.currentTarget.getBoundingClientRect();
+  shiftLane(e.clientX - r.left < r.width / 2 ? -1 : 1);
 });
 window.addEventListener('keydown', (e) => {
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') shiftLane(-1);
   else if (e.code === 'ArrowRight' || e.code === 'KeyD') shiftLane(1);
+  else if (e.code === 'ArrowUp' || e.code === 'KeyW') setGear(Math.min(2, gear + 1));
+  else if (e.code === 'ArrowDown' || e.code === 'KeyS') setGear(Math.max(0, gear - 1));
   else if (e.code === 'Space' || e.code === 'Enter') {
     if (state !== 'play') startGame();
   }
 });
 
-function line(a, b) {
-  if (!a || !b) return;
-  ctx.moveTo(a[0], a[1]);
-  ctx.lineTo(b[0], b[1]);
+/* Seed roadside trees / towers for a rich world immediately */
+function seedProps() {
+  props = [];
+  for (let z = 4; z < Z_FAR; z += 4.2) {
+    props.push({ side: -1, x: -4.2 - Math.random() * 5.2, z, kind: Math.random() < 0.22 ? 'tower' : 'tree', s: 0.8 + Math.random() * 0.65 });
+    props.push({ side: 1, x: 4.2 + Math.random() * 5.2, z: z + 1.8, kind: Math.random() < 0.18 ? 'lamp' : 'tree', s: 0.8 + Math.random() * 0.65 });
+  }
 }
-function box3d(cx, cy, cz, hw, hh, hd, color, lw) {
-  const v = [
-    project3d([cx - hw, cy - hh, cz - hd], FOCAL, CX, CY),
-    project3d([cx + hw, cy - hh, cz - hd], FOCAL, CX, CY),
-    project3d([cx + hw, cy + hh, cz - hd], FOCAL, CX, CY),
-    project3d([cx - hw, cy + hh, cz - hd], FOCAL, CX, CY),
-    project3d([cx - hw, cy - hh, cz + hd], FOCAL, CX, CY),
-    project3d([cx + hw, cy - hh, cz + hd], FOCAL, CX, CY),
-    project3d([cx + hw, cy + hh, cz + hd], FOCAL, CX, CY),
-    project3d([cx - hw, cy + hh, cz + hd], FOCAL, CX, CY),
-  ];
-  ctx.strokeStyle = color;
-  ctx.lineWidth = lw;
+seedProps();
+
+function poly(pts, fill, stroke) {
+  if (pts.some((p) => !p)) return;
   ctx.beginPath();
-  const e = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
-  for (const [i, j] of e) line(v[i], v[j]);
-  ctx.stroke();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+}
+
+function drawSolidBox(cx, cy, cz, hw, hh, hd, cols) {
+  const v = [
+    project3d([cx - hw, cy - hh, cz - hd], FOCAL, CX, CY), // 0 flb
+    project3d([cx + hw, cy - hh, cz - hd], FOCAL, CX, CY), // 1 frb
+    project3d([cx + hw, cy + hh, cz - hd], FOCAL, CX, CY), // 2 frt
+    project3d([cx - hw, cy + hh, cz - hd], FOCAL, CX, CY), // 3 flt
+    project3d([cx - hw, cy - hh, cz + hd], FOCAL, CX, CY), // 4 blb
+    project3d([cx + hw, cy - hh, cz + hd], FOCAL, CX, CY), // 5 brb
+    project3d([cx + hw, cy + hh, cz + hd], FOCAL, CX, CY), // 6 brt
+    project3d([cx - hw, cy + hh, cz + hd], FOCAL, CX, CY), // 7 blt
+  ];
+  if (v.some((p) => !p)) return;
+  if (cx > 0.15) poly([v[0], v[4], v[7], v[3]], cols.left);
+  if (cx < -0.15) poly([v[1], v[5], v[6], v[2]], cols.right);
+  poly([v[3], v[2], v[6], v[7]], cols.top);
+  poly([v[0], v[1], v[2], v[3]], cols.front);
+}
+
+function drawTree(x, z, s) {
+  const b0 = project3d([x - 0.16 * s, -1.0, z], FOCAL, CX, CY);
+  const b1 = project3d([x + 0.16 * s, -1.0, z], FOCAL, CX, CY);
+  const b2 = project3d([x + 0.16 * s, -0.1 * s - 0.4, z], FOCAL, CX, CY);
+  const b3 = project3d([x - 0.16 * s, -0.1 * s - 0.4, z], FOCAL, CX, CY);
+  poly([b0, b1, b2, b3], nightMode ? '#332924' : '#6c4f3d');
+
+  const cL = nightMode ? '#1e4234' : '#2e6f46';
+  const cR = nightMode ? '#295742' : '#4a995d';
+  const t0 = project3d([x - 0.9 * s, -0.35, z], FOCAL, CX, CY);
+  const t1 = project3d([x, -0.35, z], FOCAL, CX, CY);
+  const t2 = project3d([x + 0.9 * s, -0.35, z], FOCAL, CX, CY);
+  const tip = project3d([x, 1.85 * s, z], FOCAL, CX, CY);
+  poly([t0, t1, tip], cL);
+  poly([t1, t2, tip], cR);
+}
+
+function drawTower(x, z) {
+  const a = project3d([x - 0.35, -1, z], FOCAL, CX, CY);
+  const b = project3d([x + 0.35, -1, z], FOCAL, CX, CY);
+  const c = project3d([x + 0.25, 1.4, z], FOCAL, CX, CY);
+  const d = project3d([x - 0.25, 1.4, z], FOCAL, CX, CY);
+  if (!a || !b || !c || !d) return;
+  ctx.strokeStyle = nightMode ? '#3e4c5c' : '#586778';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(d[0], d[1]); ctx.moveTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.stroke();
+  drawSolidBox(x, 1.9, z, 0.72, 0.55, 0.55, {
+    front: nightMode ? '#2c587a' : '#2f72a4',
+    top: nightMode ? '#7f3530' : '#cc4b3d',
+    left: '#235173', right: '#3d8bc2'
+  });
+}
+
+function drawLamp(x, z) {
+  const b = project3d([x, -1, z], FOCAL, CX, CY);
+  const t = project3d([x, 1.65, z], FOCAL, CX, CY);
+  if (!b || !t) return;
+  ctx.strokeStyle = nightMode ? '#4a5562' : '#5b6672';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(t[0], t[1]); ctx.stroke();
+  const r = Math.max(2, Math.min(10, 26 / z));
+  if (nightMode) {
+    const g = ctx.createRadialGradient(t[0], t[1], 1, t[0], t[1], r * 3.2);
+    g.addColorStop(0, 'rgba(255, 224, 130, 0.95)');
+    g.addColorStop(1, 'rgba(255, 200, 90, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(t[0], t[1], r * 3.2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = nightMode ? '#ffe79a' : '#e8eef2';
+  ctx.beginPath(); ctx.arc(t[0], t[1], r * 0.75, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawSkyAndTerrain() {
+  const sky = ctx.createLinearGradient(0, 0, 0, CY + 12);
+  if (nightMode) {
+    sky.addColorStop(0, '#162038');
+    sky.addColorStop(0.65, '#2b395c');
+    sky.addColorStop(1, '#444664');
+  } else {
+    sky.addColorStop(0, '#4a98d4');
+    sky.addColorStop(0.6, '#8ac6e8');
+    sky.addColorStop(1, '#cdeaf4');
+  }
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, CY + 18);
+
+  /* Soft clouds */
+  ctx.fillStyle = nightMode ? 'rgba(130,145,175,0.22)' : 'rgba(255,255,255,0.62)';
+  for (let i = 0; i < 5; i++) {
+    const cx = ((i * 95 + timeAcc * (6 + i)) % (W + 120)) - 60;
+    const cy = 54 + (i % 3) * 32;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 44, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 22, cy - 8, 28, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /* Distant rolling hills */
+  ctx.fillStyle = nightMode ? '#243a35' : '#6cb07e';
+  ctx.beginPath();
+  ctx.moveTo(0, CY + 14);
+  for (let x = 0; x <= W; x += 28) {
+    const y = CY - 14 - Math.sin(x * 0.025 + 1.2) * 18 - Math.cos(x * 0.011) * 10;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(W, CY + 14);
+  ctx.closePath();
+  ctx.fill();
+
+  /* Ground plane */
+  const g = ctx.createLinearGradient(0, CY, 0, H);
+  if (nightMode) {
+    g.addColorStop(0, '#1e3026');
+    g.addColorStop(0.5, '#16251f');
+    g.addColorStop(1, '#0e1714');
+  } else {
+    g.addColorStop(0, '#78be77');
+    g.addColorStop(0.45, '#59a667');
+    g.addColorStop(1, '#3d8251');
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(0, CY, W, H - CY);
+
+  /* Gravel ballast roadbed */
+  const bl = project3d([-3.1, -1.0, Z_NEAR], FOCAL, CX, CY);
+  const br = project3d([3.1, -1.0, Z_NEAR], FOCAL, CX, CY);
+  const tr = project3d([3.1, -1.0, Z_FAR], FOCAL, CX, CY);
+  const tl = project3d([-3.1, -1.0, Z_FAR], FOCAL, CX, CY);
+  poly([bl, br, tr, tl], nightMode ? '#1e242c' : '#3a424c');
+
+  /* Wooden sleepers */
+  const step = 1.65, off = scroll % step;
+  for (let z = Z_FAR - off; z >= Z_NEAR; z -= step) {
+    const p0 = project3d([-2.75, -0.99, z], FOCAL, CX, CY);
+    const p1 = project3d([2.75, -0.99, z], FOCAL, CX, CY);
+    const p2 = project3d([2.75, -0.99, z + 0.34], FOCAL, CX, CY);
+    const p3 = project3d([-2.75, -0.99, z + 0.34], FOCAL, CX, CY);
+    poly([p0, p1, p2, p3], nightMode ? '#332d2b' : '#6e5847');
+  }
+
+  /* Steel rails (3 tracks) */
+  for (let l = 0; l < 3; l++) {
+    const lx = LANE_X[l];
+    for (const rOff of [-0.46, 0.46]) {
+      const a = project3d([lx + rOff, -0.98, Z_NEAR], FOCAL, CX, CY);
+      const b = project3d([lx + rOff, -0.98, Z_FAR], FOCAL, CX, CY);
+      if (a && b) {
+        ctx.strokeStyle = nightMode ? '#7f93a8' : '#c8d6e3';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      }
+    }
+  }
+}
+
+function drawRing(cx, cz) {
+  const p = project3d([cx, 0.25, cz], FOCAL, CX, CY);
+  if (!p) return;
+  const r = Math.max(8, Math.min(48, 175 / cz));
+  ctx.lineWidth = Math.max(3, r * 0.16);
+  for (let i = 0; i < 8; i++) {
+    ctx.strokeStyle = i % 2 === 0 ? '#f05a37' : '#ffffff';
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], r, (i * Math.PI) / 4 + timeAcc * 1.4, ((i + 1) * Math.PI) / 4 + timeAcc * 1.4);
+    ctx.stroke();
+  }
+}
+
+function drawTrain(tx) {
+  ctx.save();
+  ctx.translate(CX, CY);
+  ctx.rotate(tilt * 0.08);
+  ctx.translate(-CX, -CY);
+
+  /* Soft ground shadow */
+  const s0 = project3d([tx - 0.72, -0.97, 1.85], FOCAL, CX, CY);
+  const s1 = project3d([tx + 0.72, -0.97, 1.85], FOCAL, CX, CY);
+  const s2 = project3d([tx + 0.72, -0.97, 4.1], FOCAL, CX, CY);
+  const s3 = project3d([tx - 0.72, -0.97, 4.1], FOCAL, CX, CY);
+  poly([s0, s1, s2, s3], 'rgba(0,0,0,0.34)');
+
+  /* Main locomotive hull (bold cobalt blue + yellow stripe + dark roof) */
+  drawSolidBox(tx, -0.34, 3.0, 0.56, 0.50, 1.05, {
+    front: '#1e5c8e', left: '#17466d', right: '#2976b5', top: '#2b3948'
+  });
+  /* Yellow express racing stripe */
+  drawSolidBox(tx, -0.58, 1.94, 0.58, 0.09, 0.05, {
+    front: '#f5c04e', left: '#d9a438', right: '#ffd26b', top: '#ffd26b'
+  });
+  /* Upper driver cabin */
+  drawSolidBox(tx, 0.34, 3.22, 0.44, 0.28, 0.56, {
+    front: '#256ba3', left: '#1b507b', right: '#3285c7', top: '#eceff4'
+  });
+  /* Windshield glass */
+  drawSolidBox(tx, 0.36, 2.66, 0.34, 0.17, 0.04, {
+    front: nightMode ? '#ffe18b' : '#b4e4ff', left: '#9bd2f0', right: '#d8f4ff', top: '#d8f4ff'
+  });
+  /* Red cowcatcher / bumper */
+  drawSolidBox(tx, -0.82, 1.92, 0.50, 0.13, 0.14, {
+    front: '#d94d3b', left: '#ad3b2c', right: '#f06350', top: '#f06350'
+  });
+  /* Twin headlights */
+  const hl = project3d([tx - 0.32, -0.34, 1.93], FOCAL, CX, CY);
+  const hr = project3d([tx + 0.32, -0.34, 1.93], FOCAL, CX, CY);
+  for (const h of [hl, hr]) {
+    if (!h) continue;
+    if (nightMode) {
+      const glow = ctx.createRadialGradient(h[0], h[1], 1, h[0], h[1], 24);
+      glow.addColorStop(0, 'rgba(255,232,140,0.95)');
+      glow.addColorStop(1, 'rgba(255,220,100,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(h[0], h[1], 24, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#fff3b0';
+    ctx.beginPath(); ctx.arc(h[0], h[1], 4.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawRadar() {
+  rCtx.clearRect(0, 0, 92, 92);
+  rCtx.strokeStyle = 'rgba(255,255,255,0.16)';
+  rCtx.lineWidth = 1;
+  rCtx.beginPath();
+  rCtx.moveTo(30, 12); rCtx.lineTo(30, 74);
+  rCtx.moveTo(46, 10); rCtx.lineTo(46, 74);
+  rCtx.moveTo(62, 12); rCtx.lineTo(62, 74);
+  rCtx.stroke();
+
+  for (const o of objs) {
+    const rx = 46 + (o.lane - 1) * 16;
+    const ry = 66 - (o.z / Z_FAR) * 52;
+    rCtx.fillStyle = o.type === 'ring' ? '#ffd166' : '#ff6b57';
+    rCtx.beginPath(); rCtx.arc(rx, ry, o.type === 'ring' ? 3.2 : 3.6, 0, Math.PI * 2); rCtx.fill();
+  }
+  /* Player chevron */
+  const px = 46 + (lane - 1) * 16;
+  rCtx.fillStyle = '#7bf2a9';
+  rCtx.beginPath();
+  rCtx.moveTo(px, 58); rCtx.lineTo(px - 6, 71); rCtx.lineTo(px, 68); rCtx.lineTo(px + 6, 71);
+  rCtx.closePath();
+  rCtx.fill();
 }
 
 function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  scroll += speed * dt;
-  if (animT < 1) animT = Math.min(1, animT + dt * 7.5);
+  if (state !== 'pause') {
+    timeAcc += dt;
+    const spd = GEAR_SPEED[gear] + (state === 'play' ? Math.min(6, dist * 0.006) : 0);
+    scroll += spd * dt;
+    tilt *= Math.pow(0.04, dt);
+    if (animT < 1) animT = Math.min(1, animT + dt * 7.5);
 
-  if (state === 'play') {
-    score += Math.round(dt * 10);
-    speed = Math.min(20, 9.5 + score * 0.008);
-    bpm = Math.min(164, 96 + Math.floor(score * 0.05));
-    spawnT -= dt;
-    if (spawnT <= 0) {
-      const bl = Math.floor(Math.random() * 3);
-      objs.push({ lane: bl, z: Z_FAR, type: 'block' });
-      if (Math.random() < 0.72) {
-        objs.push({ lane: (bl + 1 + Math.floor(Math.random() * 2)) % 3, z: Z_FAR + 1.5, type: 'orb' });
+    /* Scroll roadside scenery */
+    for (const pr of props) {
+      pr.z -= spd * dt;
+      if (pr.z < Z_NEAR) {
+        pr.z = Z_FAR;
+        pr.x = pr.side * (4.2 + Math.random() * 5.2);
       }
-      spawnT = Math.max(0.55, 1.32 - score * 0.0005);
     }
-    const tx = currentTrainX();
-    for (let i = objs.length - 1; i >= 0; i--) {
-      const o = objs[i];
-      o.z -= speed * dt;
-      if (o.z > 1.7 && o.z < 3.4 && Math.abs(LANE_X[o.lane] - tx) < 0.78) {
-        if (o.type === 'orb') {
-          score += 50;
-          objs.splice(i, 1);
-          burst(LANE_X[o.lane], 0, 2.4, 8);
-          continue;
-        } else {
-          state = 'over';
-          if (score > best) { best = score; localStorage.setItem('wuxi_rail_best', String(best)); }
-          burst(tx, 0, 2.4, 20);
-          elOTitle.textContent = 'DERAILED';
-          elOSub.textContent = `得分 ${score} · 最高 ${best}`;
-          elOCta.textContent = '再跑一趟';
-          elOverlay.classList.remove('hide');
-          break;
+
+    /* Smoke puffs from locomotive chimney */
+    propT -= dt;
+    if (propT <= 0) {
+      puffs.push({ x: curTrainX(), y: 0.72, z: 3.1, r: 0.16, life: 1 });
+      propT = gear === 2 ? 0.09 : 0.14;
+    }
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const pf = puffs[i];
+      pf.y += dt * 1.15; pf.z += dt * 2.2; pf.r += dt * 0.42; pf.life -= dt * 1.1;
+      if (pf.life <= 0) puffs.splice(i, 1);
+    }
+
+    if (state === 'play') {
+      dist += spd * dt * 1.2;
+      score += Math.round(dt * spd * 1.4);
+      elSpd.textContent = String(Math.round(spd * 6.2));
+      elDist.textContent = `${Math.floor(dist)}米`;
+      elStatus.textContent = gear === 2 ? '全速冲刺' : gear === 0 ? '稳健慢行' : '穿越山谷';
+
+      spawnT -= dt;
+      if (spawnT <= 0) {
+        const bl = Math.floor(Math.random() * 3);
+        objs.push({ lane: bl, z: Z_FAR, type: 'train' });
+        if (Math.random() < 0.78) {
+          objs.push({ lane: (bl + 1 + Math.floor(Math.random() * 2)) % 3, z: Z_FAR + 1.8, type: 'ring' });
         }
+        spawnT = Math.max(0.65, 1.45 - gear * 0.25);
       }
-      if (o.z < Z_NEAR) objs.splice(i, 1);
+
+      const tx = curTrainX();
+      for (let i = objs.length - 1; i >= 0; i--) {
+        const o = objs[i];
+        o.z -= spd * dt;
+        if (o.z > 2.0 && o.z < 3.6 && Math.abs(LANE_X[o.lane] - tx) < 0.85) {
+          if (o.type === 'ring') {
+            score += 100;
+            elStatus.textContent = '穿过圆环 +100';
+            objs.splice(i, 1);
+            continue;
+          } else {
+            hp--;
+            updateHpBars();
+            objs.splice(i, 1);
+            if (hp <= 0) {
+              state = 'over';
+              if (score > best) { best = score; localStorage.setItem('wuxi_rail3d_best', String(best)); }
+              elOTitle.textContent = '列车出轨';
+              elOSub.textContent = `得分 ${score} · 最高 ${best}`;
+              elOCta.textContent = '再跑一趟';
+              elOverlay.classList.remove('hide');
+              break;
+            }
+          }
+        }
+        if (o.z < Z_NEAR) objs.splice(i, 1);
+      }
+    } else if (state === 'title') {
+      if (objs.length === 0) {
+        objs.push({ lane: 0, z: 16, type: 'train' }, { lane: 2, z: 24, type: 'train' }, { lane: 1, z: 12, type: 'ring' });
+      }
+      for (const o of objs) {
+        o.z -= spd * dt * 0.45;
+        if (o.z < 5) o.z = Z_FAR;
+      }
+      elSpd.textContent = '82';
     }
-  } else {
-    // Keep preview lively on title screen
-    if (objs.length === 0) {
-      objs.push({ lane: 0, z: 14, type: 'block' }, { lane: 2, z: 20, type: 'block' }, { lane: 1, z: 10, type: 'orb' });
-    }
-    for (const o of objs) {
-      o.z -= speed * dt * 0.45;
-      if (o.z < 4) o.z = Z_FAR;
-    }
   }
 
-  for (let i = sparks.length - 1; i >= 0; i--) {
-    const s = sparks[i];
-    s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.life -= dt * 1.8;
-    if (s.life <= 0) sparks.splice(i, 1);
-  }
+  /* Render full 3D layered world */
+  drawSkyAndTerrain();
 
-  render();
-  elScore.textContent = String(score);
-  elMeta.textContent = `${bpm} BPM · BEST ${best}`;
-  requestAnimationFrame(tick);
-}
+  /* Painter's algorithm: far -> near */
+  const renderList = [];
+  for (const pr of props) renderList.push({ z: pr.z, kind: 'prop', data: pr });
+  for (const o of objs) renderList.push({ z: o.z, kind: 'obj', data: o });
+  renderList.sort((a, b) => b.z - a.z);
 
-function render() {
-  ctx.fillStyle = '#070709';
-  ctx.fillRect(0, 0, W, H);
-
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ctx.beginPath(); ctx.arc(CX, CY, 3, 0, Math.PI * 2); ctx.fill();
-
-  ctx.strokeStyle = 'rgba(255,255,255,0.30)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  for (let l = 0; l < 3; l++) {
-    const lx = LANE_X[l];
-    line(project3d([lx - 0.42, -1, Z_NEAR], FOCAL, CX, CY), project3d([lx - 0.42, -1, Z_FAR], FOCAL, CX, CY));
-    line(project3d([lx + 0.42, -1, Z_NEAR], FOCAL, CX, CY), project3d([lx + 0.42, -1, Z_FAR], FOCAL, CX, CY));
-  }
-  ctx.stroke();
-
-  const step = 1.8, off = scroll % step;
-  ctx.strokeStyle = 'rgba(255,255,255,0.20)';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  for (let z = Z_FAR - off; z >= Z_NEAR; z -= step) {
-    line(project3d([-2.4, -1, z], FOCAL, CX, CY), project3d([2.4, -1, z], FOCAL, CX, CY));
-  }
-  ctx.stroke();
-
-  const aStep = 6.5, aOff = scroll % aStep;
-  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  for (let z = Z_FAR - aOff; z >= Z_NEAR + 0.6; z -= aStep) {
-    const bl = project3d([-2.8, -1, z], FOCAL, CX, CY);
-    const tl = project3d([-2.8, 2.3, z], FOCAL, CX, CY);
-    const tr = project3d([2.8, 2.3, z], FOCAL, CX, CY);
-    const br = project3d([2.8, -1, z], FOCAL, CX, CY);
-    line(bl, tl); line(tl, tr); line(tr, br);
-  }
-  ctx.stroke();
-
-  const sorted = objs.slice().sort((a, b) => b.z - a.z);
-  for (const o of sorted) {
-    const ox = LANE_X[o.lane];
-    if (o.type === 'block') {
-      box3d(ox, -0.25, o.z, 0.56, 0.72, 0.58, '#fff', 2.2);
+  for (const item of renderList) {
+    if (item.kind === 'prop') {
+      const pr = item.data;
+      if (pr.kind === 'tower') drawTower(pr.x, pr.z);
+      else if (pr.kind === 'lamp') drawLamp(pr.x, pr.z);
+      else drawTree(pr.x, pr.z, pr.s);
     } else {
-      const p = project3d([ox, -0.25, o.z], FOCAL, CX, CY);
-      if (p) {
-        const r = Math.max(3, Math.min(20, 42 / o.z));
-        ctx.fillStyle = '#fff';
-        ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fill();
+      const o = item.data;
+      const ox = LANE_X[o.lane];
+      if (o.type === 'ring') {
+        drawRing(ox, o.z);
+      } else {
+        drawSolidBox(ox, -0.18, o.z, 0.62, 0.78, 1.3, {
+          front: nightMode ? '#7f332c' : '#c84b3a',
+          left: '#8c3125', right: '#e05f4c', top: '#eceff4'
+        });
       }
     }
   }
 
-  const tx = currentTrainX();
-  box3d(tx, -0.32, 2.55, 0.46, 0.52, 0.92, '#fff', 2.6);
-  box3d(tx, 0.28, 2.85, 0.34, 0.26, 0.46, '#fff', 2.0);
-
-  ctx.fillStyle = '#fff';
-  for (const s of sparks) {
-    const p = project3d([s.x, s.y, s.z], FOCAL, CX, CY);
+  /* Steam puffs behind/above player locomotive */
+  for (const pf of puffs) {
+    const p = project3d([pf.x, pf.y, pf.z], FOCAL, CX, CY);
     if (p) {
-      ctx.globalAlpha = Math.max(0, s.life);
-      ctx.beginPath(); ctx.arc(p[0], p[1], 3.2 * s.life, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = `rgba(255,255,255,${(pf.life * 0.65).toFixed(2)})`;
+      ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(3, (pf.r * FOCAL) / pf.z), 0, Math.PI * 2); ctx.fill();
     }
   }
-  ctx.globalAlpha = 1;
+
+  drawTrain(curTrainX());
+  drawRadar();
+  requestAnimationFrame(tick);
 }
 
 requestAnimationFrame(tick);
