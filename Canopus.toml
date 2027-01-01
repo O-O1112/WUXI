@@ -2,8 +2,8 @@ schema = 1
 
 [module]
 id = "overdrive"
-version = "0.8.0"
-version_code = 11
+version = "0.9.0"
+version_code = 12
 kind = "target"
 language = "c"
 lifecycle = "resident-after-activation"

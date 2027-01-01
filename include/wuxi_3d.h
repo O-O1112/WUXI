@@ -41,6 +41,22 @@ struct wuxi_camera {
     int32_t roll_deg;           /* rotate around Z */
 };
 
+struct wuxi_texture {
+    const uint16_t *pixels; /* RGB565 texels (w * h) */
+    uint16_t w, h;
+};
+
+struct wuxi_screen_vert_uv {
+    int32_t sx, sy;
+    uint16_t z16;
+    int32_t u, v;    /* texel coords in Q8.8 (0 .. (w-1)<<8) */
+};
+
+struct wuxi_scissor {
+    int32_t x0, y0, x1, y1; /* inclusive pixel bounds */
+    int enabled;
+};
+
 struct wuxi_render_target {
     uint16_t *fb;     /* RGB565 color buffer (w * h) */
     uint16_t *zbuf;   /* 16-bit depth buffer (w * h) */
@@ -51,10 +67,25 @@ struct wuxi_render_target {
     uint16_t fog_color;
     int32_t fog_start_z;        /* Q16.16 */
     int32_t fog_end_z;          /* Q16.16 */
+    struct wuxi_scissor scissor;
 };
 
 /* Clears color and depth buffers (z = 0xFFFF). */
 void wuxi_3d_clear(struct wuxi_render_target *rt, uint16_t bg_color);
+
+/* Restricts rasterization to inclusive [x0..x1, y0..y1] (pass enabled=0 to disable). */
+void wuxi_3d_set_scissor(struct wuxi_render_target *rt,
+                         int32_t x0, int32_t y0, int32_t x1, int32_t y1,
+                         int enabled);
+
+/* Rasterizes one Z-buffered affine RGB565 textured triangle with brightness 0..255. */
+uint32_t wuxi_draw_tri_tex_zbuf(struct wuxi_render_target *rt,
+                                const struct wuxi_texture *tex,
+                                const struct wuxi_screen_vert_uv *v0,
+                                const struct wuxi_screen_vert_uv *v1,
+                                const struct wuxi_screen_vert_uv *v2,
+                                uint8_t light_0_255,
+                                int cull_backface);
 
 /* Computes unnormalized face normal (b - a) x (c - a) in Q16.16. */
 void wuxi_vec3_face_normal(const struct wuxi_vec3 *a,

@@ -13,7 +13,7 @@
 #include "wuxi_core.h"
 #include "wuxi_hal.h"
 
-#define WUXI_VERSION "0.8.0"
+#define WUXI_VERSION "0.9.0"
 #define WUXI_BUILD_ID "wuxi-" WUXI_VERSION
 
 #ifdef CANOPUS_TARGET_ID

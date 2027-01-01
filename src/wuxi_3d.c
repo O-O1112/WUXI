@@ -37,6 +37,112 @@ void wuxi_3d_clear(struct wuxi_render_target *rt, uint16_t bg_color)
     }
 }
 
+void wuxi_3d_set_scissor(struct wuxi_render_target *rt,
+                         int32_t x0, int32_t y0, int32_t x1, int32_t y1,
+                         int enabled)
+{
+    if (!rt) return;
+    rt->scissor.x0 = x0;
+    rt->scissor.y0 = y0;
+    rt->scissor.x1 = x1;
+    rt->scissor.y1 = y1;
+    rt->scissor.enabled = enabled ? 1 : 0;
+}
+
+static void clip_bounds(const struct wuxi_render_target *rt,
+                        int32_t *min_x, int32_t *min_y,
+                        int32_t *max_x, int32_t *max_y)
+{
+    if (*min_x < 0) *min_x = 0;
+    if (*min_y < 0) *min_y = 0;
+    if (*max_x >= rt->w) *max_x = rt->w - 1;
+    if (*max_y >= rt->h) *max_y = rt->h - 1;
+    if (rt->scissor.enabled) {
+        if (*min_x < rt->scissor.x0) *min_x = rt->scissor.x0;
+        if (*min_y < rt->scissor.y0) *min_y = rt->scissor.y0;
+        if (*max_x > rt->scissor.x1) *max_x = rt->scissor.x1;
+        if (*max_y > rt->scissor.y1) *max_y = rt->scissor.y1;
+    }
+}
+
+static int32_t edge_fn_i(int32_t ax, int32_t ay, int32_t bx, int32_t by, int32_t px, int32_t py)
+{
+    return (px - ax) * (by - ay) - (py - ay) * (bx - ax);
+}
+
+uint32_t wuxi_draw_tri_tex_zbuf(struct wuxi_render_target *rt,
+                                const struct wuxi_texture *tex,
+                                const struct wuxi_screen_vert_uv *v0,
+                                const struct wuxi_screen_vert_uv *v1,
+                                const struct wuxi_screen_vert_uv *v2,
+                                uint8_t light_0_255,
+                                int cull_backface)
+{
+    int32_t area, abs_area;
+    int32_t min_x, max_x, min_y, max_y, x, y;
+    uint32_t written = 0u;
+    int32_t max_u, max_v;
+
+    if (!rt || !rt->fb || !rt->zbuf || !tex || !tex->pixels ||
+        tex->w == 0u || tex->h == 0u || !v0 || !v1 || !v2) {
+        return 0u;
+    }
+    area = edge_fn_i(v0->sx, v0->sy, v1->sx, v1->sy, v2->sx, v2->sy);
+    if (cull_backface && area <= 0) return 0u;
+    if (area == 0) return 0u;
+    abs_area = area > 0 ? area : -area;
+
+    min_x = v0->sx; if (v1->sx < min_x) min_x = v1->sx; if (v2->sx < min_x) min_x = v2->sx;
+    max_x = v0->sx; if (v1->sx > max_x) max_x = v1->sx; if (v2->sx > max_x) max_x = v2->sx;
+    min_y = v0->sy; if (v1->sy < min_y) min_y = v1->sy; if (v2->sy < min_y) min_y = v2->sy;
+    max_y = v0->sy; if (v1->sy > max_y) max_y = v1->sy; if (v2->sy > max_y) max_y = v2->sy;
+    clip_bounds(rt, &min_x, &min_y, &max_x, &max_y);
+    if (min_x > max_x || min_y > max_y) return 0u;
+
+    max_u = (int32_t)tex->w - 1;
+    max_v = (int32_t)tex->h - 1;
+
+    for (y = min_y; y <= max_y; y++) {
+        int32_t row = y * rt->w;
+        for (x = min_x; x <= max_x; x++) {
+            int32_t w0 = edge_fn_i(v1->sx, v1->sy, v2->sx, v2->sy, x, y);
+            int32_t w1 = edge_fn_i(v2->sx, v2->sy, v0->sx, v0->sy, x, y);
+            int32_t w2 = edge_fn_i(v0->sx, v0->sy, v1->sx, v1->sy, x, y);
+            int inside = (area > 0)
+                ? (w0 >= 0 && w1 >= 0 && w2 >= 0)
+                : (w0 <= 0 && w1 <= 0 && w2 <= 0);
+            if (!inside) continue;
+
+            if (area < 0) { w0 = -w0; w1 = -w1; w2 = -w2; }
+            int32_t pz = (w0 * (int32_t)v0->z16 + w1 * (int32_t)v1->z16 + w2 * (int32_t)v2->z16) / abs_area;
+            if (pz < 0) pz = 0;
+            if (pz > 65535) pz = 65535;
+            int32_t idx = row + x;
+            if ((uint16_t)pz > rt->zbuf[idx]) continue;
+
+            int32_t u = ((w0 * v0->u + w1 * v1->u + w2 * v2->u) / abs_area) >> 8;
+            int32_t v = ((w0 * v0->v + w1 * v1->v + w2 * v2->v) / abs_area) >> 8;
+            if (u < 0) u = 0;
+            if (u > max_u) u = max_u;
+            if (v < 0) v = 0;
+            if (v > max_v) v = max_v;
+
+            uint16_t texel = tex->pixels[v * (int32_t)tex->w + u];
+            if (light_0_255 < 255u) {
+                uint32_t l = (uint32_t)light_0_255;
+                uint32_t r = (((uint32_t)(texel >> 11) & 0x1Fu) * l) >> 8;
+                uint32_t g = (((uint32_t)(texel >> 5)  & 0x3Fu) * l) >> 8;
+                uint32_t b = (((uint32_t)texel & 0x1Fu) * l) >> 8;
+                texel = (uint16_t)((r << 11) | (g << 5) | b);
+            }
+            rt->zbuf[idx] = (uint16_t)pz;
+            rt->fb[idx] = texel;
+            written++;
+        }
+    }
+    return written;
+}
+
 void wuxi_vec3_face_normal(const struct wuxi_vec3 *a,
                            const struct wuxi_vec3 *b,
                            const struct wuxi_vec3 *c,
@@ -86,10 +192,7 @@ uint32_t wuxi_draw_tri_zbuf(struct wuxi_render_target *rt,
     min_y = v0->sy; if (v1->sy < min_y) min_y = v1->sy; if (v2->sy < min_y) min_y = v2->sy;
     max_y = v0->sy; if (v1->sy > max_y) max_y = v1->sy; if (v2->sy > max_y) max_y = v2->sy;
 
-    if (min_x < 0) min_x = 0;
-    if (min_y < 0) min_y = 0;
-    if (max_x >= rt->w) max_x = rt->w - 1;
-    if (max_y >= rt->h) max_y = rt->h - 1;
+    clip_bounds(rt, &min_x, &min_y, &max_x, &max_y);
     if (min_x > max_x || min_y > max_y) return 0u;
 
     /* Per-pixel barycentric Z interpolation (pure 32-bit int math, zero Z-poke) */
