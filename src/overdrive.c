@@ -11,8 +11,9 @@
 #include "overdrive_sdk.h"
 #include "overdrive_fx.h"
 #include "wuxi_core.h"
+#include "wuxi_hal.h"
 
-#define WUXI_VERSION "0.5.1"
+#define WUXI_VERSION "0.6.0"
 #define WUXI_BUILD_ID "wuxi-" WUXI_VERSION
 
 #ifdef CANOPUS_TARGET_ID
@@ -109,6 +110,21 @@ static void publish_bus_u32(const struct canopus_context_v1 *ctx, const char *to
     }
 }
 
+static uint32_t wuxi_hal_capability_mask(const struct canopus_context_v1 *ctx)
+{
+    uint32_t mask = 0u;
+    const struct wuxi_gpu_ops *gpu = wuxi_hal_gpu();
+    const struct wuxi_audio_ops *aud = wuxi_hal_audio();
+    if (gpu && gpu->backend == WUXI_GPU_BACKEND_SW) mask |= 1u;
+    if (gpu && gpu->backend == WUXI_GPU_BACKEND_LVGL_HW) mask |= 2u;
+    if (aud && aud->backend == WUXI_AUDIO_BACKEND_AF_OPUS) mask |= 4u;
+    if (canopus_services_has(ctx, CANOPUS_SVC_QUICKAPP, 1) &&
+        ctx->quickapp && ctx->quickapp->register_feature) {
+        mask |= 8u;
+    }
+    return mask;
+}
+
 static void publish_telemetry(const struct canopus_context_v1 *ctx)
 {
     if (canopus_services_has(ctx, CANOPUS_SVC_SYSTEM, 1) && ctx->system && ctx->system->battery_level) {
@@ -116,6 +132,7 @@ static void publish_telemetry(const struct canopus_context_v1 *ctx)
         publish_bus_u32(ctx, "overdrive.battery", bat);
     }
     publish_bus_u32(ctx, "overdrive.bpm", (uint32_t)k_bpm_steps[s_state.bpm_idx]);
+    publish_bus_u32(ctx, "overdrive.hal", wuxi_hal_capability_mask(ctx));
     if (s_state.selftest_runs > 0u) {
         publish_bus_u32(ctx, "overdrive.selftest", s_state.selftest_mask);
     }

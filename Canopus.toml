@@ -2,8 +2,8 @@ schema = 1
 
 [module]
 id = "overdrive"
-version = "0.5.1"
-version_code = 8
+version = "0.6.0"
+version_code = 9
 kind = "target"
 language = "c"
 lifecycle = "resident-after-activation"
@@ -13,7 +13,7 @@ canopus_abi = "2"
 include = ["xiaomi-band-9-pro-3.1.190"]
 
 [build]
-sources = ["src/overdrive.c", "src/overdrive_dsp.c", "src/overdrive_fx.c", "src/wuxi_core.c"]
+sources = ["src/overdrive.c", "src/overdrive_dsp.c", "src/overdrive_fx.c", "src/wuxi_core.c", "src/wuxi_hal.c"]
 include_dirs = ["include", "sdk"]
 
 [capabilities]
