@@ -86,6 +86,43 @@ uint32_t od_vec3_mag_q16(const int32_t v[3])
     return (uint32_t)od_isqrt_u32((uint32_t)sum) << 8;
 }
 
+/* Q16.16 linear interpolation: a + (b - a) * t, t clamped to [0, 65536] */
+int32_t od_lerp_q16(int32_t a, int32_t b, uint32_t t_q16)
+{
+    uint32_t t = (t_q16 > 65536u) ? 65536u : t_q16;
+    return a + (int32_t)(((int64_t)(b - a) * (int64_t)t) >> 16);
+}
+
+/* Q16.16 ease-out cubic: 1 - (1 - t)^3, deterministic & branch-minimal */
+uint32_t od_ease_out_cubic_q16(uint32_t t_q16)
+{
+    uint32_t t = (t_q16 > 65536u) ? 65536u : t_q16;
+    uint32_t inv = 65536u - t;
+    uint64_t inv2 = ((uint64_t)inv * (uint64_t)inv) >> 16;
+    uint64_t inv3 = (inv2 * (uint64_t)inv) >> 16;
+    return 65536u - (uint32_t)inv3;
+}
+
+/* Ordered 4x4 Bayer matrix (values 0..15) for banding-free AMOLED RGB565 gradients */
+static const uint8_t k_bayer4[4][4] = {
+    {  0u,  8u,  2u, 10u },
+    { 12u,  4u, 14u,  6u },
+    {  3u, 11u,  1u,  9u },
+    { 15u,  7u, 13u,  5u },
+};
+
+uint16_t od_rgb888_to_rgb565_bayer(uint8_t r, uint8_t g, uint8_t b, uint32_t x, uint32_t y)
+{
+    uint32_t d = (uint32_t)k_bayer4[y & 3u][x & 3u];
+    uint32_t r5 = ((uint32_t)r + (d >> 1)) >> 3;
+    uint32_t g6 = ((uint32_t)g + (d >> 2)) >> 2;
+    uint32_t b5 = ((uint32_t)b + (d >> 1)) >> 3;
+    if (r5 > 31u) r5 = 31u;
+    if (g6 > 63u) g6 = 63u;
+    if (b5 > 31u) b5 = 31u;
+    return (uint16_t)((r5 << 11) | (g6 << 5) | b5);
+}
+
 /* 3. Zero-Alloc O(W) Sliding-Window RGB565 Horizontal Blur
  * Uses constant-time running channel sums so cost is independent of blur radius. */
 void od_rgb565_boxblur_row(const uint16_t *src, uint16_t *dst, uint32_t width, uint32_t radius)

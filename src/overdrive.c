@@ -8,6 +8,7 @@
 #include "canopus_module_entry.h"
 #include "canopus_ui.h"
 #include "canopus_strings.h"
+#include "overdrive_sdk.h"
 
 #define TR(ctx, key) text_or_key(canopus_i18n_tr(ctx, STR_##key), #key)
 
@@ -25,11 +26,6 @@ enum {
     EV_WAKELOCK    = 6,
     EV_REFRESH     = 7,
 };
-
-/* Multi-beat linear-motor rhythm patterns (alternating vibrate / pause ms). */
-static const uint16_t k_pattern_beat[] = { 35, 90, 55, 220, 35, 90, 75, 220 };
-static const uint16_t k_pattern_kick[] = { 60, 120, 60, 120, 30, 60, 30, 60, 90, 180 };
-static const uint16_t k_pattern_wave[] = { 20, 40, 35, 40, 55, 40, 80, 40, 55, 40, 35, 40, 20, 80 };
 
 static struct {
     int32_t  wake_lock_id;
@@ -223,15 +219,27 @@ static int32_t on_event(const struct canopus_context_v1 *ctx,
     }
 
     switch (event->event_id) {
-    case EV_HAPTIC_BEAT:
-        (void)play_pattern(ctx, k_pattern_beat, sizeof(k_pattern_beat) / sizeof(k_pattern_beat[0]), 1u);
+    case EV_HAPTIC_BEAT: {
+        struct od_haptic_spec sp = od_haptic_preset_heartbeat(72u);
+        uint16_t pat[8];
+        uint32_t n = od_haptic_synth(&sp, pat, 8u);
+        (void)play_pattern(ctx, pat, n, 1u);
         break;
-    case EV_HAPTIC_KICK:
-        (void)play_pattern(ctx, k_pattern_kick, sizeof(k_pattern_kick) / sizeof(k_pattern_kick[0]), 2u);
+    }
+    case EV_HAPTIC_KICK: {
+        struct od_haptic_spec sp = od_haptic_preset_edm(128u);
+        uint16_t pat[8];
+        uint32_t n = od_haptic_synth(&sp, pat, 8u);
+        (void)play_pattern(ctx, pat, n, 2u);
         break;
-    case EV_HAPTIC_WAVE:
-        (void)play_pattern(ctx, k_pattern_wave, sizeof(k_pattern_wave) / sizeof(k_pattern_wave[0]), 3u);
+    }
+    case EV_HAPTIC_WAVE: {
+        struct od_haptic_spec sp = od_haptic_preset_swing(112u);
+        uint16_t pat[8];
+        uint32_t n = od_haptic_synth(&sp, pat, 8u);
+        (void)play_pattern(ctx, pat, n, 3u);
         break;
+    }
     case EV_HAPTIC_STOP:
         if (canopus_services_has(ctx, CANOPUS_SVC_HAPTICS, 1) &&
             ctx->haptics && ctx->haptics->cancel) {
@@ -283,7 +291,7 @@ static int32_t on_prepare(const struct canopus_context_v1 *ctx)
 static int32_t on_activate(const struct canopus_context_v1 *ctx)
 {
     if (canopus_services_has(ctx, CANOPUS_SVC_LOG, 1) && ctx->services && ctx->services->log_write) {
-        ctx->services->log_write(ctx, CANOPUS_LOG_INFO, "overdrive v0.1.0 active");
+        ctx->services->log_write(ctx, CANOPUS_LOG_INFO, "overdrive v0.2.1 active");
     }
     publish_telemetry(ctx);
     if (ctx->ui && ctx->ui->set_entry) {
@@ -323,7 +331,7 @@ static const struct canopus_module_descriptor_v1 s_descriptor = {
     CANOPUS_ABI_MINOR,
     0u,
     "overdrive",
-    "0.1.0",
+    "0.2.1",
     "",
     "",
     on_prepare,
