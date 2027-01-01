@@ -132,11 +132,64 @@ static void xform_vert(const struct wuxi_vec3 *in,
     out->z = rz + pos->z;
 }
 
+void wuxi_camera_apply(const struct wuxi_camera *cam,
+                       const struct wuxi_vec3 *world,
+                       struct wuxi_vec3 *out)
+{
+    int32_t x, y, z, t;
+    if (!world || !out) return;
+    if (!cam) { *out = *world; return; }
+
+    /* 1. Translate relative to camera origin */
+    x = world->x - cam->pos.x;
+    y = world->y - cam->pos.y;
+    z = world->z - cam->pos.z;
+
+    /* 2. Inverse Yaw (Y axis) */
+    if (cam->yaw_deg != 0) {
+        int32_t s = od_sin_q16(-cam->yaw_deg);
+        int32_t c = od_cos_q16(-cam->yaw_deg);
+        t = (int32_t)((((int64_t)x * c) + ((int64_t)z * s)) >> 16);
+        z = (int32_t)((((int64_t)-x * s) + ((int64_t)z * c)) >> 16);
+        x = t;
+    }
+
+    /* 3. Inverse Pitch (X axis) */
+    if (cam->pitch_deg != 0) {
+        int32_t s = od_sin_q16(-cam->pitch_deg);
+        int32_t c = od_cos_q16(-cam->pitch_deg);
+        t = (int32_t)((((int64_t)y * c) - ((int64_t)z * s)) >> 16);
+        z = (int32_t)((((int64_t)y * s) + ((int64_t)z * c)) >> 16);
+        y = t;
+    }
+
+    /* 4. Inverse Roll (Z axis) */
+    if (cam->roll_deg != 0) {
+        int32_t s = od_sin_q16(-cam->roll_deg);
+        int32_t c = od_cos_q16(-cam->roll_deg);
+        t = (int32_t)((((int64_t)x * c) - ((int64_t)y * s)) >> 16);
+        y = (int32_t)((((int64_t)x * s) + ((int64_t)y * c)) >> 16);
+        x = t;
+    }
+
+    out->x = x; out->y = y; out->z = z;
+}
+
 uint32_t wuxi_draw_mesh_565(struct wuxi_render_target *rt,
                             const struct wuxi_mesh *mesh,
                             const struct wuxi_vec3 *pos,
                             int32_t rot_y_deg,
                             int cull_backface)
+{
+    return wuxi_draw_mesh_cam_565(rt, 0, mesh, pos, rot_y_deg, cull_backface);
+}
+
+uint32_t wuxi_draw_mesh_cam_565(struct wuxi_render_target *rt,
+                                const struct wuxi_camera *cam,
+                                const struct wuxi_mesh *mesh,
+                                const struct wuxi_vec3 *pos,
+                                int32_t rot_y_deg,
+                                int cull_backface)
 {
     int32_t s, c;
     uint32_t i, total = 0u;
@@ -158,9 +211,13 @@ uint32_t wuxi_draw_mesh_565(struct wuxi_render_target *rt,
         struct wuxi_screen_vert sa, sb, sd;
         int32_t pa[3], pb[3], pd[3];
 
-        xform_vert(&mesh->verts[i0], pos, s, c, &a);
-        xform_vert(&mesh->verts[i1], pos, s, c, &b);
-        xform_vert(&mesh->verts[i2], pos, s, c, &d);
+        struct wuxi_vec3 wa, wb, wd;
+        xform_vert(&mesh->verts[i0], pos, s, c, &wa);
+        xform_vert(&mesh->verts[i1], pos, s, c, &wb);
+        xform_vert(&mesh->verts[i2], pos, s, c, &wd);
+        wuxi_camera_apply(cam, &wa, &a);
+        wuxi_camera_apply(cam, &wb, &b);
+        wuxi_camera_apply(cam, &wd, &d);
 
         pa[0] = a.x; pa[1] = a.y; pa[2] = a.z;
         pb[0] = b.x; pb[1] = b.y; pb[2] = b.z;

@@ -34,6 +34,13 @@ struct wuxi_mesh {
     uint16_t base_color;
 };
 
+struct wuxi_camera {
+    struct wuxi_vec3 pos;       /* world-space camera origin (Q16.16) */
+    int32_t yaw_deg;            /* rotate around Y */
+    int32_t pitch_deg;          /* rotate around X */
+    int32_t roll_deg;           /* rotate around Z */
+};
+
 struct wuxi_render_target {
     uint16_t *fb;     /* RGB565 color buffer (w * h) */
     uint16_t *zbuf;   /* 16-bit depth buffer (w * h) */
@@ -68,6 +75,11 @@ uint32_t wuxi_draw_tri_zbuf(struct wuxi_render_target *rt,
                             uint16_t shaded_color,
                             int cull_backface);
 
+/* Transforms a world-space point into camera space using yaw/pitch/roll. */
+void wuxi_camera_apply(const struct wuxi_camera *cam,
+                       const struct wuxi_vec3 *world,
+                       struct wuxi_vec3 *out);
+
 /* Transforms, lights, fog-blends, culls, and rasterizes an indexed 3D mesh.
  * Returns total pixels written. */
 uint32_t wuxi_draw_mesh_565(struct wuxi_render_target *rt,
@@ -75,6 +87,14 @@ uint32_t wuxi_draw_mesh_565(struct wuxi_render_target *rt,
                             const struct wuxi_vec3 *pos,
                             int32_t rot_y_deg,
                             int cull_backface);
+
+/* Same as wuxi_draw_mesh_565, viewed through a generic 3D camera (NULL = identity). */
+uint32_t wuxi_draw_mesh_cam_565(struct wuxi_render_target *rt,
+                                const struct wuxi_camera *cam,
+                                const struct wuxi_mesh *mesh,
+                                const struct wuxi_vec3 *pos,
+                                int32_t rot_y_deg,
+                                int cull_backface);
 
 #ifdef __cplusplus
 }

@@ -90,6 +90,15 @@ int main(void)
     assert(drawn > 1000u);
 
     save_ppm("build/wuxi_3d_render.ppm");
-    printf("ALL 3D ZBUF TESTS PASSED! zbuf_occl=OK cull=OK mesh_px=%u\n", drawn);
+
+    /* 4. Verify generic 3D camera transform (yaw/pitch/roll) */
+    struct wuxi_camera cam = { { 0, 0, -65536 }, 18, -10, 8 };
+    struct wuxi_vec3 wp = { 0, 0, 262144 }, cp = { 0, 0, 0 };
+    wuxi_camera_apply(&cam, &wp, &cp);
+    assert(cp.z > 200000 && cp.x != 0 && cp.y != 0);
+    uint32_t cam_px = wuxi_draw_mesh_cam_565(&rt, &cam, &cube, &pos_near, 0, 0);
+    assert(cam_px > 500u);
+
+    printf("ALL 3D ZBUF + CAM TESTS PASSED! zbuf_occl=OK cull=OK mesh_px=%u cam_px=%u\n", drawn, cam_px);
     return 0;
 }
