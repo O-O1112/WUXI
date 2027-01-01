@@ -1,0 +1,291 @@
+<template>
+  <div class="page">
+    <canvas id="game" class="canvas" width="336" height="480" ontouchstart="onTap"></canvas>
+    <div class="hud">
+      <text class="score">{{ score }}</text>
+      <text class="meta">{{ bpm }} BPM · BEST {{ best }}</text>
+    </div>
+    <div class="overlay" if="{{ state !== 'play' }}" onclick="startGame">
+      <text class="title">{{ state === 'title' ? 'WUXI RAIL 3D' : 'DERAILED' }}</text>
+      <text class="sub">{{ state === 'title' ? '點左 / 點右 切換軌道' : '得分 ' + score + ' · 最高 ' + best }}</text>
+      <text class="cta">{{ state === 'title' ? '開始發車' : '再跑一趟' }}</text>
+    </div>
+  </div>
+</template>
+
+<script>
+import vibrator from '@system.vibrator'
+import { project3d, easeOutCubic, synthHapticPattern } from '../../common/overdrive.js'
+
+const W = 336
+const H = 480
+const CX = 168
+const CY = 158
+const FOCAL = 230
+const LANE_X = [-1.55, 0, 1.55]
+const Z_NEAR = 0.8
+const Z_FAR = 28
+
+function drawLine(ctx, a, b) {
+  if (!a || !b) return
+  ctx.moveTo(a[0], a[1])
+  ctx.lineTo(b[0], b[1])
+}
+
+function drawBox3D(ctx, cx, cy, cz, hw, hh, hd, color, lw) {
+  const v = [
+    project3d([cx - hw, cy - hh, cz - hd], FOCAL, CX, CY),
+    project3d([cx + hw, cy - hh, cz - hd], FOCAL, CX, CY),
+    project3d([cx + hw, cy + hh, cz - hd], FOCAL, CX, CY),
+    project3d([cx - hw, cy + hh, cz - hd], FOCAL, CX, CY),
+    project3d([cx - hw, cy - hh, cz + hd], FOCAL, CX, CY),
+    project3d([cx + hw, cy - hh, cz + hd], FOCAL, CX, CY),
+    project3d([cx + hw, cy + hh, cz + hd], FOCAL, CX, CY),
+    project3d([cx - hw, cy + hh, cz + hd], FOCAL, CX, CY),
+  ]
+  ctx.strokeStyle = color
+  ctx.lineWidth = lw
+  ctx.beginPath()
+  const e = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]]
+  for (let i = 0; i < e.length; i++) drawLine(ctx, v[e[i][0]], v[e[i][1]])
+  ctx.stroke()
+}
+
+export default {
+  private: {
+    state: 'title',
+    score: 0,
+    best: 0,
+    bpm: 96,
+    lane: 1,
+    fromX: 0,
+    animT: 1,
+    speed: 9.5,
+    scroll: 0,
+    spawnT: 0,
+    objs: [],
+    sparks: [],
+    timer: null,
+  },
+
+  onShow() {
+    this.render()
+    this.timer = setInterval(() => this.tick(0.033), 33)
+  },
+
+  onHide() {
+    if (this.timer) { clearInterval(this.timer); this.timer = null }
+  },
+
+  onDestroy() { this.onHide() },
+
+  startGame() {
+    this.state = 'play'
+    this.score = 0
+    this.bpm = 96
+    this.lane = 1
+    this.fromX = 0
+    this.animT = 1
+    this.speed = 9.5
+    this.spawnT = 0.6
+    this.objs = []
+    this.sparks = []
+    this.pulse(96, 65)
+  },
+
+  onTap(e) {
+    if (this.state !== 'play') return
+    const x = e.touches && e.touches[0] ? e.touches[0].clientX : CX
+    this.shiftLane(x < CX ? -1 : 1)
+  },
+
+  shiftLane(dir) {
+    const next = Math.max(0, Math.min(2, this.lane + dir))
+    if (next === this.lane) return
+    this.fromX = this.currentTrainX()
+    this.lane = next
+    this.animT = 0
+    this.pulse(this.bpm, 45)
+  },
+
+  currentTrainX() {
+    const target = LANE_X[this.lane]
+    return this.fromX + (target - this.fromX) * easeOutCubic(this.animT)
+  },
+
+  pulse(bpm, energy) {
+    synthHapticPattern({ bpm, energy, swingPct: 6, beats: 2 })
+    try { vibrator.vibrate({ mode: 'short' }) } catch (_) {}
+  },
+
+  tick(dt) {
+    this.scroll += this.speed * dt
+    if (this.animT < 1) this.animT = Math.min(1, this.animT + dt * 7.5)
+
+    if (this.state === 'play') {
+      this.score += Math.round(dt * 10)
+      this.speed = Math.min(20, 9.5 + this.score * 0.008)
+      this.bpm = Math.min(164, 96 + Math.floor(this.score * 0.05))
+      this.spawnT -= dt
+      if (this.spawnT <= 0) {
+        const blockLane = Math.floor(Math.random() * 3)
+        this.objs.push({ lane: blockLane, z: Z_FAR, type: 'block' })
+        if (Math.random() < 0.72) {
+          const orbLane = (blockLane + 1 + Math.floor(Math.random() * 2)) % 3
+          this.objs.push({ lane: orbLane, z: Z_FAR + 1.5, type: 'orb' })
+        }
+        this.spawnT = Math.max(0.55, 1.32 - this.score * 0.0005)
+      }
+
+      const tx = this.currentTrainX()
+      for (let i = this.objs.length - 1; i >= 0; i--) {
+        const o = this.objs[i]
+        o.z -= this.speed * dt
+        if (o.z > 1.7 && o.z < 3.4) {
+          const dx = Math.abs(LANE_X[o.lane] - tx)
+          if (dx < 0.78) {
+            if (o.type === 'orb') {
+              this.score += 50
+              this.objs.splice(i, 1)
+              this.burst(LANE_X[o.lane], 0, 2.4, 8)
+              this.pulse(this.bpm, 85)
+              continue
+            } else {
+              this.state = 'over'
+              if (this.score > this.best) this.best = this.score
+              this.burst(tx, 0, 2.4, 18)
+              this.pulse(160, 100)
+              break
+            }
+          }
+        }
+        if (o.z < Z_NEAR) this.objs.splice(i, 1)
+      }
+    }
+
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i]
+      s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.life -= dt * 1.8
+      if (s.life <= 0) this.sparks.splice(i, 1)
+    }
+
+    this.render()
+  },
+
+  burst(x, y, z, n) {
+    for (let i = 0; i < n; i++) {
+      this.sparks.push({
+        x, y, z,
+        vx: (Math.random() - 0.5) * 4.5,
+        vy: Math.random() * 3.5 + 0.5,
+        vz: (Math.random() - 0.5) * 3.0,
+        life: 1,
+      })
+    }
+  },
+
+  render() {
+    const canvas = this.$element('game')
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    ctx.fillStyle = '#070709'
+    ctx.fillRect(0, 0, W, H)
+
+    /* Horizon glow dot */
+    ctx.fillStyle = '#FFFFFF'
+    ctx.globalAlpha = 0.75
+    ctx.beginPath()
+    ctx.arc(CX, CY, 3, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.globalAlpha = 1
+
+    /* 3D tunnel rails & scrolling sleepers */
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    for (let l = 0; l < 3; l++) {
+      const lx = LANE_X[l]
+      drawLine(ctx, project3d([lx - 0.42, -1.0, Z_NEAR], FOCAL, CX, CY), project3d([lx - 0.42, -1.0, Z_FAR], FOCAL, CX, CY))
+      drawLine(ctx, project3d([lx + 0.42, -1.0, Z_NEAR], FOCAL, CX, CY), project3d([lx + 0.42, -1.0, Z_FAR], FOCAL, CX, CY))
+    }
+    ctx.stroke()
+
+    const step = 1.8
+    const off = this.scroll % step
+    ctx.strokeStyle = 'rgba(255,255,255,0.20)'
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    for (let z = Z_FAR - off; z >= Z_NEAR; z -= step) {
+      drawLine(ctx, project3d([-2.4, -1.0, z], FOCAL, CX, CY), project3d([2.4, -1.0, z], FOCAL, CX, CY))
+    }
+    ctx.stroke()
+
+    /* Overhead catenary arches */
+    const archStep = 6.5
+    const archOff = this.scroll % archStep
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)'
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    for (let z = Z_FAR - archOff; z >= Z_NEAR + 0.6; z -= archStep) {
+      const bl = project3d([-2.8, -1.0, z], FOCAL, CX, CY)
+      const tl = project3d([-2.8, 2.3, z], FOCAL, CX, CY)
+      const tr = project3d([2.8, 2.3, z], FOCAL, CX, CY)
+      const br = project3d([2.8, -1.0, z], FOCAL, CX, CY)
+      drawLine(ctx, bl, tl); drawLine(ctx, tl, tr); drawLine(ctx, tr, br)
+    }
+    ctx.stroke()
+
+    /* Obstacles & glowing WUXI orbs */
+    const sorted = this.objs.slice().sort((a, b) => b.z - a.z)
+    for (let i = 0; i < sorted.length; i++) {
+      const o = sorted[i]
+      const ox = LANE_X[o.lane]
+      if (o.type === 'block') {
+        drawBox3D(ctx, ox, -0.25, o.z, 0.56, 0.72, 0.58, '#FFFFFF', 2.2)
+      } else {
+        const p = project3d([ox, -0.25, o.z], FOCAL, CX, CY)
+        if (p) {
+          const r = Math.max(3, Math.min(20, 42 / o.z))
+          ctx.fillStyle = '#FFFFFF'
+          ctx.beginPath()
+          ctx.arc(p[0], p[1], r, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+    }
+
+    /* Player 3D wireframe locomotive */
+    const tx = this.currentTrainX()
+    drawBox3D(ctx, tx, -0.32, 2.55, 0.46, 0.52, 0.92, '#FFFFFF', 2.6)
+    drawBox3D(ctx, tx, 0.28, 2.85, 0.34, 0.26, 0.46, '#FFFFFF', 2.0)
+
+    /* Sparks */
+    ctx.fillStyle = '#FFFFFF'
+    for (let i = 0; i < this.sparks.length; i++) {
+      const s = this.sparks[i]
+      const p = project3d([s.x, s.y, s.z], FOCAL, CX, CY)
+      if (p) {
+        ctx.globalAlpha = Math.max(0, s.life)
+        ctx.beginPath()
+        ctx.arc(p[0], p[1], 3.2 * s.life, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+    ctx.globalAlpha = 1
+  },
+}
+</script>
+
+<style>
+.page { width: 336px; height: 480px; background-color: #070709; position: relative; }
+.canvas { width: 336px; height: 480px; }
+.hud { position: absolute; top: 20px; left: 0; width: 336px; flex-direction: column; align-items: center; }
+.score { color: #ffffff; font-size: 42px; font-weight: bold; }
+.meta { color: #8c8c94; font-size: 16px; }
+.overlay { position: absolute; top: 0; left: 0; width: 336px; height: 480px; background-color: rgba(7,7,9,0.72); flex-direction: column; justify-content: center; align-items: center; }
+.title { color: #ffffff; font-size: 32px; font-weight: bold; margin-bottom: 10px; }
+.sub { color: #b8b8c0; font-size: 18px; margin-bottom: 24px; }
+.cta { width: 196px; height: 50px; border-radius: 25px; background-color: #ffffff; color: #000000; font-size: 20px; font-weight: bold; text-align: center; }
+</style>

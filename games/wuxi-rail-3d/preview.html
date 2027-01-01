@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>WUXI RAIL 3D</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    height: 100%;
+    background: #040405;
+    color: #fff;
+    font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+  }
+  .watch {
+    width: 356px;
+    height: 500px;
+    border-radius: 66px;
+    padding: 10px;
+    background: linear-gradient(145deg, #2b2b30, #111114);
+    box-shadow: 0 24px 64px rgba(0,0,0,0.85), inset 0 0 0 1px rgba(255,255,255,0.12);
+    position: relative;
+  }
+  .screen {
+    width: 336px;
+    height: 480px;
+    border-radius: 56px;
+    overflow: hidden;
+    background: #070709;
+    position: relative;
+    cursor: pointer;
+  }
+  canvas { display: block; width: 336px; height: 480px; }
+  .hud {
+    position: absolute;
+    top: 22px;
+    left: 0;
+    width: 336px;
+    text-align: center;
+    pointer-events: none;
+  }
+  .score { font-size: 42px; font-weight: 800; line-height: 1; letter-spacing: -1px; }
+  .meta { font-size: 13px; color: #8c8c96; margin-top: 6px; letter-spacing: 0.6px; }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(7,7,9,0.70);
+    backdrop-filter: blur(4px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    text-align: center;
+  }
+  .overlay.hide { display: none; }
+  .title { font-size: 30px; font-weight: 800; letter-spacing: 1px; }
+  .sub { font-size: 15px; color: #b8b8c2; }
+  .cta {
+    margin-top: 10px;
+    padding: 12px 34px;
+    border-radius: 999px;
+    background: #fff;
+    color: #000;
+    font-size: 18px;
+    font-weight: 800;
+  }
+  .hint { font-size: 12px; color: #666670; letter-spacing: 0.5px; }
+</style>
+</head>
+<body>
+  <div class="watch">
+    <div class="screen" id="screen">
+      <canvas id="game" width="336" height="480"></canvas>
+      <div class="hud">
+        <div class="score" id="score">0</div>
+        <div class="meta" id="meta">96 BPM · BEST 0</div>
+      </div>
+      <div class="overlay" id="overlay">
+        <div class="title" id="oTitle">WUXI RAIL 3D</div>
+        <div class="sub" id="oSub">點左 / 點右 或 ← → 切換軌道</div>
+        <div class="cta" id="oCta">開始發車</div>
+      </div>
+    </div>
+  </div>
+  <div class="hint">← / → 或 A / D 換道 · 空白鍵 / 點擊發車 · 引擎：WUXI project3d + easeOutCubic</div>
+
+<script>
+// Exact WUXI SDK helpers (from sdk/overdrive.js)
+function easeOutCubic(t01) {
+  const t = Math.max(0, Math.min(1, Number(t01) || 0));
+  const inv = 1 - t;
+  return 1 - inv * inv * inv;
+}
+function project3d(p, focalPx, cx, cy) {
+  if (!p || p[2] < 0.25) return null;
+  return [
+    Math.round(cx + (p[0] * focalPx) / p[2]),
+    Math.round(cy - (p[1] * focalPx) / p[2]),
+  ];
+}
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const elScore = document.getElementById('score');
+const elMeta = document.getElementById('meta');
+const elOverlay = document.getElementById('overlay');
+const elOTitle = document.getElementById('oTitle');
+const elOSub = document.getElementById('oSub');
+const elOCta = document.getElementById('oCta');
+
+const W = 336, H = 480, CX = 168, CY = 158, FOCAL = 230;
+const LANE_X = [-1.55, 0, 1.55];
+const Z_NEAR = 0.8, Z_FAR = 28;
+
+let state = 'title';
+let score = 0, best = Number(localStorage.getItem('wuxi_rail_best') || 0);
+let bpm = 96, lane = 1, fromX = 0, animT = 1;
+let speed = 9.5, scroll = 0, spawnT = 0;
+let objs = [], sparks = [], last = performance.now();
+
+function currentTrainX() {
+  const target = LANE_X[lane];
+  return fromX + (target - fromX) * easeOutCubic(animT);
+}
+function shiftLane(dir) {
+  if (state !== 'play') return;
+  const next = Math.max(0, Math.min(2, lane + dir));
+  if (next === lane) return;
+  fromX = currentTrainX();
+  lane = next;
+  animT = 0;
+}
+function startGame() {
+  state = 'play';
+  score = 0; bpm = 96; lane = 1; fromX = 0; animT = 1;
+  speed = 9.5; spawnT = 0.6; objs = []; sparks = [];
+  elOverlay.classList.add('hide');
+}
+function burst(x, y, z, n) {
+  for (let i = 0; i < n; i++) {
+    sparks.push({
+      x, y, z,
+      vx: (Math.random() - 0.5) * 4.5,
+      vy: Math.random() * 3.5 + 0.5,
+      vz: (Math.random() - 0.5) * 3.0,
+      life: 1,
+    });
+  }
+}
+
+document.getElementById('screen').addEventListener('pointerdown', (e) => {
+  if (state !== 'play') { startGame(); return; }
+  const rect = e.currentTarget.getBoundingClientRect();
+  shiftLane(e.clientX - rect.left < rect.width / 2 ? -1 : 1);
+});
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') shiftLane(-1);
+  else if (e.code === 'ArrowRight' || e.code === 'KeyD') shiftLane(1);
+  else if (e.code === 'Space' || e.code === 'Enter') {
+    if (state !== 'play') startGame();
+  }
+});
+
+function line(a, b) {
+  if (!a || !b) return;
+  ctx.moveTo(a[0], a[1]);
+  ctx.lineTo(b[0], b[1]);
+}
+function box3d(cx, cy, cz, hw, hh, hd, color, lw) {
+  const v = [
+    project3d([cx - hw, cy - hh, cz - hd], FOCAL, CX, CY),
+    project3d([cx + hw, cy - hh, cz - hd], FOCAL, CX, CY),
+    project3d([cx + hw, cy + hh, cz - hd], FOCAL, CX, CY),
+    project3d([cx - hw, cy + hh, cz - hd], FOCAL, CX, CY),
+    project3d([cx - hw, cy - hh, cz + hd], FOCAL, CX, CY),
+    project3d([cx + hw, cy - hh, cz + hd], FOCAL, CX, CY),
+    project3d([cx + hw, cy + hh, cz + hd], FOCAL, CX, CY),
+    project3d([cx - hw, cy + hh, cz + hd], FOCAL, CX, CY),
+  ];
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  const e = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+  for (const [i, j] of e) line(v[i], v[j]);
+  ctx.stroke();
+}
+
+function tick(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  scroll += speed * dt;
+  if (animT < 1) animT = Math.min(1, animT + dt * 7.5);
+
+  if (state === 'play') {
+    score += Math.round(dt * 10);
+    speed = Math.min(20, 9.5 + score * 0.008);
+    bpm = Math.min(164, 96 + Math.floor(score * 0.05));
+    spawnT -= dt;
+    if (spawnT <= 0) {
+      const bl = Math.floor(Math.random() * 3);
+      objs.push({ lane: bl, z: Z_FAR, type: 'block' });
+      if (Math.random() < 0.72) {
+        objs.push({ lane: (bl + 1 + Math.floor(Math.random() * 2)) % 3, z: Z_FAR + 1.5, type: 'orb' });
+      }
+      spawnT = Math.max(0.55, 1.32 - score * 0.0005);
+    }
+    const tx = currentTrainX();
+    for (let i = objs.length - 1; i >= 0; i--) {
+      const o = objs[i];
+      o.z -= speed * dt;
+      if (o.z > 1.7 && o.z < 3.4 && Math.abs(LANE_X[o.lane] - tx) < 0.78) {
+        if (o.type === 'orb') {
+          score += 50;
+          objs.splice(i, 1);
+          burst(LANE_X[o.lane], 0, 2.4, 8);
+          continue;
+        } else {
+          state = 'over';
+          if (score > best) { best = score; localStorage.setItem('wuxi_rail_best', String(best)); }
+          burst(tx, 0, 2.4, 20);
+          elOTitle.textContent = 'DERAILED';
+          elOSub.textContent = `得分 ${score} · 最高 ${best}`;
+          elOCta.textContent = '再跑一趟';
+          elOverlay.classList.remove('hide');
+          break;
+        }
+      }
+      if (o.z < Z_NEAR) objs.splice(i, 1);
+    }
+  } else {
+    // Keep preview lively on title screen
+    if (objs.length === 0) {
+      objs.push({ lane: 0, z: 14, type: 'block' }, { lane: 2, z: 20, type: 'block' }, { lane: 1, z: 10, type: 'orb' });
+    }
+    for (const o of objs) {
+      o.z -= speed * dt * 0.45;
+      if (o.z < 4) o.z = Z_FAR;
+    }
+  }
+
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i];
+    s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.life -= dt * 1.8;
+    if (s.life <= 0) sparks.splice(i, 1);
+  }
+
+  render();
+  elScore.textContent = String(score);
+  elMeta.textContent = `${bpm} BPM · BEST ${best}`;
+  requestAnimationFrame(tick);
+}
+
+function render() {
+  ctx.fillStyle = '#070709';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.beginPath(); ctx.arc(CX, CY, 3, 0, Math.PI * 2); ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.30)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let l = 0; l < 3; l++) {
+    const lx = LANE_X[l];
+    line(project3d([lx - 0.42, -1, Z_NEAR], FOCAL, CX, CY), project3d([lx - 0.42, -1, Z_FAR], FOCAL, CX, CY));
+    line(project3d([lx + 0.42, -1, Z_NEAR], FOCAL, CX, CY), project3d([lx + 0.42, -1, Z_FAR], FOCAL, CX, CY));
+  }
+  ctx.stroke();
+
+  const step = 1.8, off = scroll % step;
+  ctx.strokeStyle = 'rgba(255,255,255,0.20)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (let z = Z_FAR - off; z >= Z_NEAR; z -= step) {
+    line(project3d([-2.4, -1, z], FOCAL, CX, CY), project3d([2.4, -1, z], FOCAL, CX, CY));
+  }
+  ctx.stroke();
+
+  const aStep = 6.5, aOff = scroll % aStep;
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (let z = Z_FAR - aOff; z >= Z_NEAR + 0.6; z -= aStep) {
+    const bl = project3d([-2.8, -1, z], FOCAL, CX, CY);
+    const tl = project3d([-2.8, 2.3, z], FOCAL, CX, CY);
+    const tr = project3d([2.8, 2.3, z], FOCAL, CX, CY);
+    const br = project3d([2.8, -1, z], FOCAL, CX, CY);
+    line(bl, tl); line(tl, tr); line(tr, br);
+  }
+  ctx.stroke();
+
+  const sorted = objs.slice().sort((a, b) => b.z - a.z);
+  for (const o of sorted) {
+    const ox = LANE_X[o.lane];
+    if (o.type === 'block') {
+      box3d(ox, -0.25, o.z, 0.56, 0.72, 0.58, '#fff', 2.2);
+    } else {
+      const p = project3d([ox, -0.25, o.z], FOCAL, CX, CY);
+      if (p) {
+        const r = Math.max(3, Math.min(20, 42 / o.z));
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  const tx = currentTrainX();
+  box3d(tx, -0.32, 2.55, 0.46, 0.52, 0.92, '#fff', 2.6);
+  box3d(tx, 0.28, 2.85, 0.34, 0.26, 0.46, '#fff', 2.0);
+
+  ctx.fillStyle = '#fff';
+  for (const s of sparks) {
+    const p = project3d([s.x, s.y, s.z], FOCAL, CX, CY);
+    if (p) {
+      ctx.globalAlpha = Math.max(0, s.life);
+      ctx.beginPath(); ctx.arc(p[0], p[1], 3.2 * s.life, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
