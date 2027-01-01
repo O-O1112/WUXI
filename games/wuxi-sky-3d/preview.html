@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>WUXI SKY 3D</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    height: 100%; background: #0c1017; color: #fff;
+    font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  }
+  .watch {
+    width: 356px; height: 500px; border-radius: 66px; padding: 10px;
+    background: linear-gradient(145deg, #323741, #12151b);
+    box-shadow: 0 28px 72px rgba(0,0,0,0.85), inset 0 0 0 1px rgba(255,255,255,0.14);
+    position: relative;
+  }
+  .screen {
+    width: 336px; height: 480px; border-radius: 56px; overflow: hidden;
+    background: #5ca4d6; position: relative; touch-action: none;
+  }
+  canvas { display: block; width: 336px; height: 480px; }
+  .top-hud {
+    position: absolute; top: 16px; left: 16px; right: 16px;
+    display: flex; align-items: center; justify-content: space-between; pointer-events: none;
+  }
+  .pill-btn {
+    pointer-events: auto; height: 32px; min-width: 38px; padding: 0 10px; border-radius: 10px;
+    background: rgba(20, 28, 38, 0.78); border: 1px solid rgba(255,255,255,0.18);
+    color: #e9f2f7; font-size: 13px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(4px);
+  }
+  .pill-btn.on { background: rgba(70, 180, 120, 0.85); color: #fff; }
+  .status-pill {
+    height: 34px; padding: 0 14px; border-radius: 12px;
+    background: rgba(20, 28, 38, 0.80); border: 1px solid rgba(255,255,255,0.16);
+    color: #f6c453; font-size: 14px; font-weight: 800; display: flex; align-items: center; backdrop-filter: blur(4px);
+  }
+  .bot-hud {
+    position: absolute; bottom: 14px; left: 14px; right: 14px;
+    display: flex; align-items: flex-end; justify-content: space-between; pointer-events: none;
+  }
+  .gauge {
+    width: 82px; padding: 8px 10px; border-radius: 14px;
+    background: rgba(18, 26, 36, 0.82); border: 1px solid rgba(255,255,255,0.15);
+    font-size: 12px; color: #a9c0d4; line-height: 1.4;
+  }
+  .gauge b { color: #fff; font-size: 15px; float: right; }
+  .bars { display: flex; gap: 4px; margin-top: 6px; }
+  .bars i { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.18); }
+  .bars i.on { background: #72e6a4; }
+  .compass {
+    width: 92px; height: 92px; border-radius: 50%;
+    background: rgba(16, 23, 32, 0.88); border: 2px solid rgba(255,255,255,0.22);
+    position: relative; overflow: hidden;
+  }
+  .comp-dist {
+    position: absolute; bottom: 7px; left: 0; right: 0; text-align: center;
+    font-size: 12px; font-weight: 700; color: #eef6ff;
+  }
+  .throttle {
+    pointer-events: auto; width: 56px; padding: 6px; border-radius: 14px;
+    background: rgba(18, 26, 36, 0.82); border: 1px solid rgba(255,255,255,0.15);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .gear {
+    height: 26px; border-radius: 8px; font-size: 13px; font-weight: 800; color: #9bb0c1;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .gear.active { background: #ef6a3b; color: #fff; }
+  .overlay {
+    position: absolute; inset: 0; background: rgba(12, 22, 36, 0.56); backdrop-filter: blur(5px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; text-align: center; z-index: 10; cursor: pointer;
+  }
+  .overlay.hide { display: none; }
+  .title { font-size: 28px; font-weight: 900; text-shadow: 0 3px 12px rgba(0,0,0,0.5); }
+  .sub { font-size: 14px; color: #e2eef7; line-height: 1.5; padding: 0 22px; }
+  .cta {
+    margin-top: 8px; padding: 12px 34px; border-radius: 999px;
+    background: #ef6a3b; color: #fff; font-size: 18px; font-weight: 800;
+    box-shadow: 0 8px 20px rgba(239, 106, 59, 0.45);
+  }
+  .hint { font-size: 12px; color: #8c98a6; }
+</style>
+</head>
+<body>
+  <div class="watch">
+    <div class="screen" id="screen">
+      <canvas id="game" width="336" height="480"></canvas>
+
+      <div class="top-hud">
+        <div class="pill-btn" id="btnPause">II</div>
+        <div class="status-pill" id="statusPill">穿过圆环</div>
+        <div style="display:flex;gap:6px">
+          <div class="pill-btn" id="btnNight">日夜</div>
+          <div class="pill-btn" id="btnAuto">自动</div>
+        </div>
+      </div>
+
+      <div class="bot-hud">
+        <div class="gauge">
+          <div>高 <b id="gAlt">16</b></div>
+          <div>速 <b id="gSpd">87</b></div>
+          <div class="bars"><i class="on" id="b1"></i><i class="on" id="b2"></i><i class="on" id="b3"></i></div>
+        </div>
+        <div class="compass">
+          <canvas id="comp" width="92" height="92"></canvas>
+          <div class="comp-dist" id="cDist">70米</div>
+        </div>
+        <div class="throttle" id="throttle">
+          <div class="gear" data-g="2">快</div>
+          <div class="gear active" data-g="1">稳</div>
+          <div class="gear" data-g="0">慢</div>
+        </div>
+      </div>
+
+      <div class="overlay" id="overlay">
+        <div class="title" id="oTitle">WUXI SKY 3D</div>
+        <div class="sub" id="oSub">拖动或 ←→↑↓ 控机穿越圆环<br>最终对准跑道平稳降落！</div>
+        <div class="cta" id="oCta">起飞出发</div>
+      </div>
+    </div>
+  </div>
+  <div class="hint">←/→ 压坡度 · ↑/↓ 爬升/俯冲 · 可开「自动」与「日夜」· 引擎：WUXI project3d</div>
+
+<script>
+function project3d(p, focalPx, cx, cy) {
+  if (!p || p[2] < 0.35) return null;
+  return [cx + (p[0] * focalPx) / p[2], cy - (p[1] * focalPx) / p[2]];
+}
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const cCanvas = document.getElementById('comp');
+const cCtx = cCanvas.getContext('2d');
+
+const W = 336, H = 480, CX = 168, CY = 186, FOCAL = 235;
+const Z_FAR = 90;
+const GEAR_SPEED = [64, 87, 114]; // display km/h
+
+let state = 'title'; // title | play | pause | landed
+let nightMode = false;
+let autoPilot = false;
+let gear = 1;
+let px = 0, py = 16, pz = 0; // plane world coords (y = altitude)
+let bank = 0, pitch = 0, speed = 87;
+let score = 0, hp = 3, timeAcc = 0, last = performance.now();
+let keys = {}, drag = null;
+
+/* Course: 4 red/white rings then runway approach & touchdown at 风谷 */
+const RINGS = [
+  { x: 0,    y: 16, z: 75,  hit: false },
+  { x: -3.2, y: 19, z: 160, hit: false },
+  { x: 2.8,  y: 15, z: 250, hit: false },
+  { x: 0,    y: 12, z: 340, hit: false },
+];
+const RUNWAY_Z = 430;
+const RUNWAY_LEN = 120;
+
+const TREES = [];
+for (let i = 0; i < 36; i++) {
+  const side = i % 2 === 0 ? -1 : 1;
+  TREES.push({
+    x: side * (5.5 + (i * 3.7 % 14)),
+    z: 30 + i * 16,
+    s: 0.9 + (i % 4) * 0.28,
+  });
+}
+
+const elOverlay = document.getElementById('overlay');
+const elOTitle = document.getElementById('oTitle');
+const elOSub = document.getElementById('oSub');
+const elOCta = document.getElementById('oCta');
+const elStatus = document.getElementById('statusPill');
+const elAlt = document.getElementById('gAlt');
+const elSpd = document.getElementById('gSpd');
+const elDist = document.getElementById('cDist');
+const btnAuto = document.getElementById('btnAuto');
+
+function setGear(g) {
+  gear = g;
+  document.querySelectorAll('.gear').forEach((el) => el.classList.toggle('active', Number(el.dataset.g) === g));
+}
+function startGame() {
+  state = 'play';
+  px = 0; py = 16; pz = 0; bank = 0; pitch = 0; speed = 87; score = 0; hp = 3;
+  setGear(1);
+  for (const r of RINGS) r.hit = false;
+  elOverlay.classList.add('hide');
+}
+
+document.getElementById('btnPause').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  if (state === 'play') {
+    state = 'pause';
+    elOTitle.textContent = '已暂停';
+    elOSub.textContent = `高度 ${Math.round(py)}m · 得分 ${score}`;
+    elOCta.textContent = '继续飞行';
+    elOverlay.classList.remove('hide');
+  } else if (state === 'pause') {
+    state = 'play'; elOverlay.classList.add('hide');
+  }
+});
+document.getElementById('btnNight').addEventListener('pointerdown', (e) => { e.stopPropagation(); nightMode = !nightMode; });
+btnAuto.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  autoPilot = !autoPilot;
+  btnAuto.classList.toggle('on', autoPilot);
+});
+document.getElementById('throttle').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  const g = e.target.dataset && e.target.dataset.g;
+  if (g !== undefined) setGear(Number(g));
+});
+const scr = document.getElementById('screen');
+scr.addEventListener('pointerdown', (e) => {
+  if (state === 'pause') { state = 'play'; elOverlay.classList.add('hide'); return; }
+  if (state !== 'play') { startGame(); return; }
+  drag = { x: e.clientX, y: e.clientY };
+});
+scr.addEventListener('pointermove', (e) => {
+  if (!drag || state !== 'play') return;
+  const dx = e.clientX - drag.x;
+  const dy = e.clientY - drag.y;
+  px = Math.max(-7.5, Math.min(7.5, px + dx * 0.045));
+  py = Math.max(2, Math.min(30, py - dy * 0.06));
+  bank = Math.max(-0.55, Math.min(0.55, dx * 0.03));
+  pitch = Math.max(-0.28, Math.min(0.28, -dy * 0.015));
+  drag = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener('pointerup', () => { drag = null; });
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (e.code === 'Space' && state !== 'play') startGame();
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+function poly(pts, fill, stroke) {
+  if (pts.some((p) => !p)) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+}
+
+function getNextTarget() {
+  for (const r of RINGS) if (!r.hit && r.z > pz - 6) return { kind: 'ring', x: r.x, y: r.y, z: r.z, label: '穿过圆环' };
+  return { kind: 'runway', x: 0, y: 2, z: RUNWAY_Z + 25, label: py > 6 ? '轻轻拉平' : '保持住' };
+}
+
+function drawWorld() {
+  const horY = CY - (py - 12) * 1.4 - pitch * 42;
+
+  /* Sky gradient */
+  const sky = ctx.createLinearGradient(0, 0, 0, horY + 24);
+  if (nightMode) {
+    sky.addColorStop(0, '#141d34');
+    sky.addColorStop(0.6, '#263457');
+    sky.addColorStop(1, '#3d4060');
+  } else {
+    sky.addColorStop(0, '#4d9fd9');
+    sky.addColorStop(0.6, '#8ac7e8');
+    sky.addColorStop(1, '#d2eef6');
+  }
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, Math.max(0, horY + 20));
+
+  /* Soft clouds */
+  ctx.fillStyle = nightMode ? 'rgba(130,145,175,0.22)' : 'rgba(255,255,255,0.68)';
+  for (let i = 0; i < 5; i++) {
+    const cx = ((i * 92 + timeAcc * 5 - px * 6) % (W + 120) + (W + 120)) % (W + 120) - 60;
+    const cy = 62 + (i % 3) * 28 - pitch * 16;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 44, 13, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 22, cy - 8, 28, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /* Distant rolling green mountains */
+  ctx.fillStyle = nightMode ? '#223834' : '#73b380';
+  ctx.beginPath();
+  ctx.moveTo(0, horY + 12);
+  for (let x = 0; x <= W; x += 24) {
+    const y = horY - 12 - Math.sin(x * 0.02 + px * 0.08) * 18 - Math.cos(x * 0.01) * 10;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(W, horY + 12);
+  ctx.closePath();
+  ctx.fill();
+
+  /* Terrain / Water plane */
+  const gr = ctx.createLinearGradient(0, horY, 0, H);
+  if (nightMode) {
+    gr.addColorStop(0, '#22352a'); gr.addColorStop(0.55, '#172620'); gr.addColorStop(1, '#101815');
+  } else {
+    gr.addColorStop(0, '#7cc079'); gr.addColorStop(0.45, '#59a66a'); gr.addColorStop(1, '#31969c');
+  }
+  ctx.fillStyle = gr;
+  ctx.fillRect(0, horY, W, H - horY);
+
+  /* Lake shimmer strip before runway */
+  if (pz < RUNWAY_Z - 40 && !nightMode) {
+    const z0 = Math.max(2, 120 - pz), z1 = Math.max(4, 340 - pz);
+    if (z1 > 6) {
+      poly([
+        project3d([-18 - px, -py * 0.25, z0], FOCAL, CX, horY),
+        project3d([18 - px, -py * 0.25, z0], FOCAL, CX, horY),
+        project3d([18 - px, -py * 0.25, z1], FOCAL, CX, horY),
+        project3d([-18 - px, -py * 0.25, z1], FOCAL, CX, horY),
+      ], 'rgba(72, 182, 198, 0.52)');
+    }
+  }
+
+  /* Approach runway (dark asphalt + white center dashes + green/amber edge lights) */
+  const rz0 = RUNWAY_Z - pz;
+  const rz1 = rz0 + RUNWAY_LEN;
+  if (rz1 > 1.5 && rz0 < Z_FAR + 40) {
+    const gy = -py * 0.25;
+    const n0 = Math.max(1.2, rz0), n1 = Math.min(Z_FAR + 30, rz1);
+    poly([
+      project3d([-4.2 - px, gy, n0], FOCAL, CX, horY),
+      project3d([4.2 - px, gy, n0], FOCAL, CX, horY),
+      project3d([4.2 - px, gy, n1], FOCAL, CX, horY),
+      project3d([-4.2 - px, gy, n1], FOCAL, CX, horY),
+    ], '#20262e');
+
+    /* Runway threshold zebra stripes */
+    if (rz0 > 1.2 && rz0 < Z_FAR) {
+      for (let s = -3.2; s <= 3.2; s += 1.25) {
+        poly([
+          project3d([s - 0.35 - px, gy + 0.02, rz0 + 1], FOCAL, CX, horY),
+          project3d([s + 0.35 - px, gy + 0.02, rz0 + 1], FOCAL, CX, horY),
+          project3d([s + 0.35 - px, gy + 0.02, rz0 + 7], FOCAL, CX, horY),
+          project3d([s - 0.35 - px, gy + 0.02, rz0 + 7], FOCAL, CX, horY),
+        ], '#e8eff5');
+      }
+    }
+    /* Center dashes */
+    for (let z = rz0 + 12; z < rz1 - 4; z += 14) {
+      if (z < 1.5 || z > Z_FAR) continue;
+      poly([
+        project3d([-0.22 - px, gy + 0.02, z], FOCAL, CX, horY),
+        project3d([0.22 - px, gy + 0.02, z], FOCAL, CX, horY),
+        project3d([0.22 - px, gy + 0.02, z + 6], FOCAL, CX, horY),
+        project3d([-0.22 - px, gy + 0.02, z + 6], FOCAL, CX, horY),
+      ], '#dce4ec');
+    }
+    /* Glowing edge lights */
+    for (let z = rz0; z <= rz1; z += 18) {
+      if (z < 2 || z > Z_FAR) continue;
+      for (const side of [-4.6, 4.6]) {
+        const lp = project3d([side - px, gy + 0.25, z], FOCAL, CX, horY);
+        if (!lp) continue;
+        const r = Math.max(2, Math.min(8, 22 / (z * 0.22 + 1)));
+        const col = z === rz0 ? '#69f0a4' : '#ffd26b';
+        const g = ctx.createRadialGradient(lp[0], lp[1], 1, lp[0], lp[1], r * 2.6);
+        g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(lp[0], lp[1], r * 2.6, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    /* 风谷 label */
+    const lbl = project3d([-px, gy + 3.8, Math.max(6, rz0 + 10)], FOCAL, CX, horY);
+    if (lbl && rz0 < 95) {
+      ctx.fillStyle = 'rgba(20, 28, 38, 0.84)';
+      ctx.fillRect(lbl[0] - 24, lbl[1] - 12, 48, 22);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 13px Microsoft JhengHei, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('风谷', lbl[0], lbl[1] + 4);
+    }
+  }
+
+  /* Roadside low-poly pine trees */
+  const gy = -py * 0.25;
+  for (const t of TREES) {
+    const dz = t.z - pz;
+    if (dz < 2 || dz > Z_FAR) continue;
+    const tx = t.x - px, s = t.s;
+    poly([
+      project3d([tx - 0.95 * s, gy, dz], FOCAL, CX, horY),
+      project3d([tx, gy, dz], FOCAL, CX, horY),
+      project3d([tx, gy + 2.8 * s, dz], FOCAL, CX, horY),
+    ], nightMode ? '#1e4234' : '#2e6f46');
+    poly([
+      project3d([tx, gy, dz], FOCAL, CX, horY),
+      project3d([tx + 0.95 * s, gy, dz], FOCAL, CX, horY),
+      project3d([tx, gy + 2.8 * s, dz], FOCAL, CX, horY),
+    ], nightMode ? '#295742' : '#4a995d');
+  }
+
+  /* Red-white striped target rings */
+  for (const r of RINGS) {
+    if (r.hit) continue;
+    const dz = r.z - pz;
+    if (dz < 1.8 || dz > Z_FAR + 20) continue;
+    const p = project3d([r.x - px, (r.y - py) * 0.35, dz], FOCAL, CX, horY);
+    if (!p) continue;
+    const rad = Math.max(8, Math.min(68, 1280 / (dz + 12)));
+    ctx.lineWidth = Math.max(3, rad * 0.13);
+    for (let i = 0; i < 8; i++) {
+      ctx.strokeStyle = i % 2 === 0 ? '#ef5533' : '#ffffff';
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], rad, (i * Math.PI) / 4 + timeAcc * 0.6, ((i + 1) * Math.PI) / 4 + timeAcc * 0.6);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawAirplane() {
+  const bx = CX;
+  const by = 298 + Math.sin(timeAcc * 3.0) * 3;
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.rotate(bank * 0.42);
+
+  /* Soft wingtip lights at night */
+  if (nightMode) {
+    for (const sx of [-98, 98]) {
+      const g = ctx.createRadialGradient(sx, 0, 2, sx, 0, 26);
+      g.addColorStop(0, 'rgba(255,214,110,0.92)'); g.addColorStop(1, 'rgba(255,200,80,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, 0, 26, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  /* Spinning propeller blur */
+  ctx.strokeStyle = 'rgba(220,235,245,0.45)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-26 * Math.cos(timeAcc * 28), -12 - 26 * Math.sin(timeAcc * 28));
+  ctx.lineTo(26 * Math.cos(timeAcc * 28), -12 + 26 * Math.sin(timeAcc * 28));
+  ctx.stroke();
+
+  /* Main wings (blue + yellow stripe + cream wingtips) */
+  poly([[-118, -2], [-22, -10], [22, -10], [118, -2], [112, 10], [-112, 10]], '#1f6294');
+  poly([[-92, 1], [-22, -1], [22, -1], [92, 1], [89, 7], [-89, 7]], '#f5c04e');
+  poly([[-118, -2], [-96, -3], [-92, 9], [-112, 10]], '#e8e4d8');
+  poly([[96, -3], [118, -2], [112, 10], [92, 9]], '#e8e4d8');
+
+  /* Horizontal tailplane */
+  poly([[-52, 26], [52, 26], [46, 36], [-46, 36]], '#f5c04e');
+  poly([[-48, 25], [48, 25], [45, 29], [-45, 29]], '#f4f6f8');
+
+  /* Fuselage body + shading */
+  poly([[-16, -8], [16, -8], [11, 30], [-11, 30]], '#1b507d');
+  poly([[0, -10], [16, -8], [11, 30], [0, 32]], '#2c7cb8');
+
+  /* Cockpit glass */
+  poly([[-9, -18], [9, -18], [11, -6], [-11, -6]], nightMode ? '#8a6234' : '#78d2ff');
+
+  /* Vertical tail fin */
+  poly([[-4, 10], [4, 10], [2, -12], [-2, -12]], '#153f63');
+  ctx.restore();
+}
+
+function drawCompass(tgt) {
+  cCtx.clearRect(0, 0, 92, 92);
+  /* Subtle star dots */
+  cCtx.fillStyle = 'rgba(255,255,255,0.45)';
+  for (const [x, y] of [[24, 30], [68, 28], [20, 56], [72, 54], [46, 16]]) {
+    cCtx.beginPath(); cCtx.arc(x, y, 1.8, 0, Math.PI * 2); cCtx.fill();
+  }
+  const dx = Math.max(-24, Math.min(24, (tgt.x - px) * 5));
+  const ang = Math.atan2(dx, 26);
+  cCtx.save();
+  cCtx.translate(46, 40);
+  cCtx.rotate(ang);
+  cCtx.fillStyle = '#7bf2a9';
+  cCtx.beginPath();
+  cCtx.moveTo(0, -16); cCtx.lineTo(-9, 10); cCtx.lineTo(0, 4); cCtx.lineTo(9, 10);
+  cCtx.closePath();
+  cCtx.fill();
+  cCtx.restore();
+  cCtx.fillStyle = '#ef5533';
+  cCtx.beginPath(); cCtx.arc(46 + dx * 0.65, 16, 2.5, 0, Math.PI * 2); cCtx.fill();
+}
+
+function tick(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (state !== 'pause') {
+    timeAcc += dt;
+    const tgt = getNextTarget();
+    const targetSpd = GEAR_SPEED[gear];
+    speed += (targetSpd - speed) * Math.min(1, dt * 2.2);
+
+    if (state === 'play') {
+      pz += speed * 0.34 * dt;
+      if (autoPilot) {
+        const dx = tgt.x - px, dy = tgt.y - py;
+        px += dx * dt * 2.2;
+        py += dy * dt * 1.8;
+        bank = Math.max(-0.4, Math.min(0.4, dx * 0.14));
+        pitch = Math.max(-0.2, Math.min(0.2, dy * 0.04));
+      } else {
+        if (keys['ArrowLeft'] || keys['KeyA']) { px = Math.max(-7.5, px - 6.8 * dt); bank = Math.max(-0.5, bank - 2.6 * dt); }
+        else if (keys['ArrowRight'] || keys['KeyD']) { px = Math.min(7.5, px + 6.8 * dt); bank = Math.min(0.5, bank + 2.6 * dt); }
+        else bank *= Math.pow(0.08, dt);
+
+        if (keys['ArrowUp'] || keys['KeyW']) { py = Math.min(30, py + 7.5 * dt); pitch = Math.min(0.28, pitch + 1.4 * dt); }
+        else if (keys['ArrowDown'] || keys['KeyS']) { py = Math.max(2, py - 7.5 * dt); pitch = Math.max(-0.28, pitch - 1.4 * dt); }
+        else pitch *= Math.pow(0.12, dt);
+      }
+
+      /* Check ring pass */
+      for (const r of RINGS) {
+        if (!r.hit && pz >= r.z) {
+          r.hit = true;
+          if (Math.hypot(px - r.x, py - r.y) < 5.2) {
+            score += 100;
+            elStatus.textContent = '漂亮穿过 +100';
+          }
+        }
+      }
+
+      if (pz >= RUNWAY_Z + 18) {
+        state = 'landed';
+        const bonus = Math.abs(px) < 4.5 && py < 8 ? 200 : 50;
+        score += bonus;
+        elOTitle.textContent = bonus === 200 ? '完美降落' : '平安抵达';
+        elOSub.textContent = `总分 ${score} · 降落速度 ${Math.round(speed)} km/h`;
+        elOCta.textContent = '再次起飞';
+        elOverlay.classList.remove('hide');
+      } else {
+        elStatus.textContent = tgt.label;
+      }
+      elDist.textContent = `${Math.max(0, Math.round(tgt.z - pz))}米`;
+      drawCompass(tgt);
+    } else if (state === 'title') {
+      pz = (pz + dt * 10) % 70;
+      drawCompass(RINGS[0]);
+    }
+  }
+
+  drawWorld();
+  drawAirplane();
+  elAlt.textContent = String(Math.round(py));
+  elSpd.textContent = String(Math.round(speed));
+  requestAnimationFrame(tick);
+}
+
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
